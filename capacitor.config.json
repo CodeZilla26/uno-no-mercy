@@ -1,0 +1,17 @@
+{
+  "appId": "com.unonomercy.game",
+  "appName": "UNO No Mercy",
+  "webDir": "dist",
+  "backgroundColor": "#0e0b16",
+  "android": {
+    "backgroundColor": "#0e0b16",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#0e0b16"
+    }
+  }
+}
