@@ -133,6 +133,14 @@ export default function SettingsModal({
               </button>
             )}
           </div>
+
+          <div className="creator-credits-card">
+            <span className="credits-icon">🃏</span>
+            <div>
+              <strong>UNO Show &apos;em No Mercy</strong>
+              <small>Creado y desarrollado por <b>Jose Ampuero</b></small>
+            </div>
+          </div>
         </div>
 
         <button type="button" className="btn-primary" onClick={onClose}>

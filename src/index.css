@@ -4768,3 +4768,52 @@ textarea {
   font-size: 0.84rem;
   color: #fde68a;
 }
+
+
+/* ==================== CREATOR CREDITS ==================== */
+
+.creator-footer-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 2px;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.03em;
+}
+
+.creator-footer-tag strong {
+  color: #ffd43b;
+  font-weight: 700;
+}
+
+.creator-credits-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(229, 37, 33, 0.12), rgba(255, 203, 61, 0.08));
+  border: 1px solid rgba(255, 203, 61, 0.28);
+}
+
+.credits-icon {
+  font-size: 1.4rem;
+}
+
+.creator-credits-card strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #fff;
+}
+
+.creator-credits-card small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.creator-credits-card b {
+  color: #ffd43b;
+}

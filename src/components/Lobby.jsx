@@ -200,6 +200,11 @@ export default function Lobby({
             </div>
           </button>
         </div>
+
+        <div className="creator-footer-tag">
+          <span>Creado por</span>
+          <strong>Jose Ampuero</strong>
+        </div>
       </footer>
 
       {/* Quick Match Setup Bottom Sheet / Modal */}
