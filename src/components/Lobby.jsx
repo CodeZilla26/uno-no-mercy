@@ -18,6 +18,10 @@ const HERO_CARDS = [
 
 export default function Lobby({
   profile,
+  onlineUser,
+  onlinePlayersCount,
+  authLoading,
+  onOpenOnline,
   onUpdateProfile,
   onResetStats,
   onStart,
@@ -38,7 +42,7 @@ export default function Lobby({
   const handleLaunchMatch = () => {
     sfx.coinFlip();
     onStart({
-      playerName: profile.playerName.trim() || 'Jugador',
+      playerName: onlineUser?.username || profile.playerName.trim() || 'Jugador',
       botCount: profile.botCount,
       drawMode: profile.drawMode,
       includeExpansion: profile.includeExpansion,
@@ -52,17 +56,28 @@ export default function Lobby({
       <header className="home-hud">
         <button
           type="button"
-          className="profile-pill"
+          className={`profile-pill ${onlineUser ? 'is-online' : ''}`}
           onClick={() => {
             sfx.select();
-            setShowSettings(true);
+            if (onlineUser) onOpenOnline();
+            else setShowSettings(true);
           }}
-          title="Editar perfil y ajustes"
+          title={onlineUser ? 'Abrir perfil online' : 'Editar perfil y ajustes'}
         >
-          <span className="profile-avatar">🧑</span>
+          <span className="profile-avatar">
+            {onlineUser ? onlineUser.avatar : '🧑'}
+          </span>
           <div className="profile-meta">
-            <strong>{profile.playerName.trim() || 'Jugador'}</strong>
-            <span>🏆 {profile.stats.wins} victorias</span>
+            <strong>
+              {onlineUser
+                ? `@${onlineUser.username}`
+                : profile.playerName.trim() || 'Jugador'}
+            </strong>
+            <span>
+              {onlineUser
+                ? `🟢 En línea · 🏆 ${onlineUser.stats?.wins || 0}`
+                : `🏆 ${profile.stats.wins} victorias`}
+            </span>
           </div>
         </button>
 
@@ -129,7 +144,29 @@ export default function Lobby({
           }}
         >
           <span className="play-triangle">▶</span>
-          <span>JUGAR PARTIDA</span>
+          <span>JUGAR VS BOTS</span>
+        </button>
+
+        <button
+          type="button"
+          className={`btn-online-giant ${onlineUser ? 'is-connected' : ''}`}
+          disabled={authLoading}
+          onClick={() => {
+            sfx.select();
+            onOpenOnline();
+          }}
+        >
+          <span className="online-btn-left">
+            <span className="online-globe">🌐</span>
+            <span>MODO ONLINE</span>
+          </span>
+          <span className="online-btn-pill">
+            {authLoading
+              ? 'Conectando...'
+              : onlineUser
+                ? `🟢 ${onlinePlayersCount} en línea`
+                : 'Iniciar sesión'}
+          </span>
         </button>
 
         <div className="home-secondary-row">
@@ -176,7 +213,7 @@ export default function Lobby({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-top">
-              <h2>Configurar Mesa</h2>
+              <h2>Configurar Mesa (Bots)</h2>
               <button
                 type="button"
                 className="btn-icon"

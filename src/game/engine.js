@@ -313,46 +313,71 @@ export function createInitialGameState({
   includeExpansion = true,
   humanCoinSide = COIN_SIDES.MERCY,
   botCoinSides = null,
+  customPlayers = null,
   customDeck = null,
 } = {}) {
-  const clampedBots = Math.max(1, Math.min(3, botCount));
   const deck = customDeck
     ? [...customDeck]
     : createNoMercyDeck({ includeExpansion });
 
-  const players = [
-    {
-      id: 'human',
-      name: playerName,
-      isBot: false,
+  let players;
+  if (Array.isArray(customPlayers) && customPlayers.length >= 2) {
+    players = customPlayers.map((p, idx) => ({
+      id: p.id || `player-${idx + 1}`,
+      name: p.name || `Jugador ${idx + 1}`,
+      avatar: p.avatar || (p.isBot ? '🤖' : '🔥'),
+      isBot: Boolean(p.isBot),
       hand: [],
       eliminated: false,
       coin: {
-        side: humanCoinSide === COIN_SIDES.NO_MERCY ? COIN_SIDES.NO_MERCY : COIN_SIDES.MERCY,
+        side:
+          p.coinSide === COIN_SIDES.NO_MERCY
+            ? COIN_SIDES.NO_MERCY
+            : COIN_SIDES.MERCY,
         used: false,
       },
-    },
-  ];
-
-  for (let i = 0; i < clampedBots; i++) {
-    const chosenSide =
-      botCoinSides && botCoinSides[i]
-        ? botCoinSides[i]
-        : i % 2 === 0
-          ? COIN_SIDES.NO_MERCY
-          : COIN_SIDES.MERCY;
-
-    players.push({
-      id: `bot-${i + 1}`,
-      name: BOT_NAMES[i] || `Bot ${i + 1}`,
-      isBot: true,
-      hand: [],
-      eliminated: false,
-      coin: {
-        side: chosenSide,
-        used: false,
+    }));
+  } else {
+    const clampedBots = Math.max(1, Math.min(3, botCount));
+    players = [
+      {
+        id: 'human',
+        name: playerName,
+        avatar: '🧑',
+        isBot: false,
+        hand: [],
+        eliminated: false,
+        coin: {
+          side:
+            humanCoinSide === COIN_SIDES.NO_MERCY
+              ? COIN_SIDES.NO_MERCY
+              : COIN_SIDES.MERCY,
+          used: false,
+        },
       },
-    });
+    ];
+
+    for (let i = 0; i < clampedBots; i++) {
+      const chosenSide =
+        botCoinSides && botCoinSides[i]
+          ? botCoinSides[i]
+          : i % 2 === 0
+            ? COIN_SIDES.NO_MERCY
+            : COIN_SIDES.MERCY;
+
+      players.push({
+        id: `bot-${i + 1}`,
+        name: BOT_NAMES[i] || `Bot ${i + 1}`,
+        avatar: '🤖',
+        isBot: true,
+        hand: [],
+        eliminated: false,
+        coin: {
+          side: chosenSide,
+          used: false,
+        },
+      });
+    }
   }
 
   // Deal 7 cards to each player
@@ -459,19 +484,13 @@ export function resolveMercySave(prevState, useMercy) {
     }
   }
 
-  // Check if game ended (last player standing)
-  const alive = getActivePlayers(state);
-  if (alive.length === 1) {
-    state.phase = 'game_over';
-    state.winnerId = alive[0].id;
-    state.winReason = 'last_standing';
-    state.unoVulnerablePlayerId = null;
-    addLog(
-      state,
-      `🏆 ¡${alive[0].name} es el último jugador en pie y GANA la partida!`,
-      'win'
-    );
-    setBanner(state, `¡${alive[0].name} GANA!`, 'Último jugador en pie', 'win');
+  // Re-check in case another human player also reached 25+ on the same turn (e.g. Wild Final Attack)
+  const recheck = checkMercyAndVictory(state, {
+    resumeTurnFromIndex,
+    resumeTurnSteps,
+    keepSameTurn,
+  });
+  if (recheck !== 'continue') {
     return state;
   }
 

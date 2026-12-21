@@ -17,7 +17,9 @@ export default function SwapPlayerModal({ opponents, onSelectTarget }) {
               className="swap-target-btn"
               onClick={() => onSelectTarget(opp.id)}
             >
-              <span className="swap-target-name">🤖 {opp.name}</span>
+              <span className="swap-target-name">
+                {opp.avatar || (opp.isBot ? '🤖' : '🔥')} {opp.name}
+              </span>
               <span className="swap-target-count">
                 {opp.hand.length} {opp.hand.length === 1 ? 'carta' : 'cartas'}
               </span>

@@ -50,7 +50,7 @@ export default function OpponentSeat({
             )}
           </svg>
           <span className="pod-avatar-emoji">
-            {player.eliminated ? '☠️' : '🤖'}
+            {player.eliminated ? '☠️' : player.avatar || (player.isBot ? '🤖' : '🔥')}
           </span>
           {!player.eliminated && (
             <span className={`pod-count-badge ${dangerLevel}`}>{count}</span>

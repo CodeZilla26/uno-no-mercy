@@ -21,6 +21,10 @@ import {
   resolveWildContinueColor,
   resolveWildDiscardColor,
 } from './engine.js';
+import {
+  hydrateGameState,
+  serializeGameState,
+} from '../firebase/onlineGame.js';
 
 function makeControlledState({
   botCount = 1,
@@ -384,5 +388,69 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     s2 = declareUno(s2, 'human');
     expect(s2.unoVulnerablePlayerId).toBe(null);
     expect(MERCY_LIMIT).toBe(25);
+  });
+
+  it('supports multiplayer customPlayers with Firebase UIDs and sequential Mercy saves', () => {
+    const state = createInitialGameState({
+      customPlayers: [
+        { id: 'uid-alice', name: '@alice', avatar: '🦊', isBot: false, coinSide: COIN_SIDES.NO_MERCY },
+        { id: 'uid-bob', name: '@bob', avatar: '🐉', isBot: false, coinSide: COIN_SIDES.MERCY },
+        { id: 'uid-carol', name: '@carol', avatar: '👑', isBot: false, coinSide: COIN_SIDES.MERCY },
+      ],
+      includeExpansion: true,
+    });
+
+    expect(state.players.map((p) => p.id)).toEqual(['uid-alice', 'uid-bob', 'uid-carol']);
+    expect(state.players[0].avatar).toBe('🦊');
+    expect(state.players[1].coin.side).toBe(COIN_SIDES.MERCY);
+
+    // Simulate Alice unleashing Wild Final Attack with 7 actions while Carol already has 21 cards
+    const fa = createCard({ color: 'wild', type: CARD_TYPES.WILD_FINAL_ATTACK });
+    const sevenActions = Array.from({ length: 7 }, () =>
+      createCard({ color: 'red', type: CARD_TYPES.SKIP })
+    );
+    const carol21 = Array.from({ length: 21 }, (_, i) =>
+      createCard({ color: 'blue', type: CARD_TYPES.NUMBER, value: (i % 8) + 1 })
+    );
+    const bob1 = [createCard({ color: 'green', type: CARD_TYPES.NUMBER, value: 3 })];
+
+    state.players[0].hand = [fa, ...sevenActions];
+    state.players[1].hand = bob1;
+    state.players[2].hand = carol21;
+    state.currentPlayerIndex = 0;
+
+    // Both Bob (1+25=26) and Carol (21+5=26) hit 25+ with unused Mercy coins!
+    let next = playCard(state, 'uid-alice', fa.id, { chosenColor: 'red' });
+    expect(next.phase).toBe('mercy_save');
+    const firstSaver = next.pendingAction.playerId;
+    expect(['uid-bob', 'uid-carol']).toContain(firstSaver);
+
+    // First player uses Mercy -> engine immediately prompts the second human who also crossed 25!
+    next = resolveMercySave(next, true);
+    expect(next.phase).toBe('mercy_save');
+    expect(next.pendingAction.playerId).not.toBe(firstSaver);
+
+    // Second player uses Mercy -> game resumes cleanly with both at 7 cards!
+    next = resolveMercySave(next, true);
+    expect(next.phase).toBe('playing');
+    expect(next.players[1].hand.length).toBe(7);
+    expect(next.players[2].hand.length).toBe(7);
+  });
+
+  it('serializes and hydrates gameState safely when Firebase RTDB omits empty arrays/objects', () => {
+    const initial = createInitialGameState({ botCount: 1 });
+    const serialized = serializeGameState(initial);
+
+    // Simulate Firebase RTDB stripping empty arrays & empty objects
+    delete serialized.removedCards;
+    delete serialized.preCalledUno;
+    serialized.players[1].hand = undefined;
+
+    const hydrated = hydrateGameState(serialized);
+    expect(Array.isArray(hydrated.removedCards)).toBe(true);
+    expect(hydrated.removedCards.length).toBe(0);
+    expect(hydrated.preCalledUno).toEqual({});
+    expect(Array.isArray(hydrated.players[1].hand)).toBe(true);
+    expect(hydrated.players[1].hand.length).toBe(0);
   });
 });
