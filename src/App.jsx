@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CARD_TYPES,
   COIN_SIDES,
   COLORS,
   COLOR_LABELS,
@@ -792,31 +791,24 @@ export default function App() {
             return drawAction(prev, bot.id);
           }
 
-          let nextState = prev;
           const { card, useNoMercyCoin, discardColor, chosenColor } = move;
 
-          let cardsDropped = 1;
-          if (card.type === CARD_TYPES.DISCARD_ALL) {
-            cardsDropped = bot.hand.filter((c) => c.color === card.color).length;
-          } else if (card.type === CARD_TYPES.WILD_DISCARD_ALL && discardColor) {
-            cardsDropped =
-              1 +
-              bot.hand.filter(
-                (c) => c.id !== card.id && c.color === discardColor
-              ).length;
-          }
-          const remainingAfter = bot.hand.length - cardsDropped;
-
-          if (remainingAfter === 1 && shouldBotRememberUno()) {
-            nextState = declareUno(nextState, bot.id);
-          }
-
           sfx.playCard();
-          return playCard(nextState, bot.id, card.id, {
+          let afterPlay = playCard(prev, bot.id, card.id, {
             chosenColor,
             discardColor,
             useNoMercyCoin,
           });
+
+          // If the bot dropped to 1 card, roll whether it remembers to call UNO immediately
+          if (
+            afterPlay.unoVulnerablePlayerId === bot.id &&
+            shouldBotRememberUno()
+          ) {
+            afterPlay = declareUno(afterPlay, bot.id);
+          }
+
+          return afterPlay;
         });
       }, delay);
 
@@ -952,20 +944,17 @@ export default function App() {
   const myDangerLevel =
     myCardCount >= 20 ? 'critical' : myCardCount >= 15 ? 'warning' : 'safe';
 
-  const iAmUnoVulnerable = activeGame.unoVulnerablePlayerId === myPlayerId;
-  const iHavePreCalled = Boolean(activeGame.preCalledUno?.[myPlayerId]);
-  const iCanPreCallUno =
+  const iAmUnoVulnerable =
     !me.eliminated &&
-    !iHavePreCalled &&
-    (myCardCount === 2 ||
-      (myCardCount > 1 &&
-        me.hand.some(
-          (c) =>
-            c.type === CARD_TYPES.DISCARD_ALL ||
-            c.type === CARD_TYPES.WILD_DISCARD_ALL
-        )));
+    myCardCount === 1 &&
+    activeGame.unoVulnerablePlayerId === myPlayerId;
+  const iAlreadyCalledUno =
+    !me.eliminated &&
+    myCardCount === 1 &&
+    !iAmUnoVulnerable;
 
-  const unoButtonActive = iAmUnoVulnerable || iCanPreCallUno;
+  // UNO button is ONLY enabled when you hold exactly 1 card and haven't announced it yet
+  const unoButtonActive = iAmUnoVulnerable;
 
   const myColorCounts = COLORS.reduce((acc, c) => {
     acc[c] = me.hand.filter((card) => card.color === c).length;
@@ -1316,25 +1305,28 @@ export default function App() {
                 )}
               </div>
 
-              {/* Right Thumb: Giant Circular UNO Button */}
+              {/* Right Thumb: Giant Circular UNO Button (active ONLY at 1 card) */}
               <button
                 type="button"
                 className={[
                   'thumb-uno-btn',
                   iAmUnoVulnerable ? 'is-urgent' : '',
-                  iCanPreCallUno ? 'is-ready' : '',
-                  iHavePreCalled || (myCardCount === 1 && !iAmUnoVulnerable)
-                    ? 'is-safe'
-                    : '',
+                  iAlreadyCalledUno ? 'is-safe' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
                 disabled={!unoButtonActive}
                 onClick={handleDeclareUno}
-                title="Anunciar UNO"
+                title={
+                  iAmUnoVulnerable
+                    ? '¡Grita UNO ahora!'
+                    : iAlreadyCalledUno
+                      ? '¡UNO anunciado!'
+                      : 'Se activa cuando te quede 1 sola carta'
+                }
               >
                 <span>
-                  {iHavePreCalled
+                  {iAlreadyCalledUno
                     ? '✓ UNO'
                     : iAmUnoVulnerable
                       ? '¡UNO!'

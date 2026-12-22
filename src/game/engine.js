@@ -514,36 +514,24 @@ export function resolveMercySave(prevState, useMercy) {
 }
 
 /**
- * Player announces UNO (either pre-calling before dropping to 1 card, or saving themselves while vulnerable).
+ * Player announces UNO when holding exactly 1 card.
  */
 export function declareUno(prevState, playerId) {
   if (prevState.phase === 'game_over') return prevState;
-  const state = cloneState(prevState);
-  const player = state.players.find((p) => p.id === playerId && !p.eliminated);
+  const player = prevState.players.find((p) => p.id === playerId && !p.eliminated);
   if (!player) return prevState;
 
-  if (state.unoVulnerablePlayerId === playerId) {
-    state.unoVulnerablePlayerId = null;
-    addLog(state, `📣 ¡${player.name} gritó UNO justo a tiempo!`, 'uno');
-    setBanner(state, '¡UNO!', `${player.name} se salvó de la penalización`, 'uno');
-    return state;
+  // Strictly require exactly 1 card in hand and pending UNO declaration
+  if (player.hand.length !== 1 || prevState.unoVulnerablePlayerId !== playerId) {
+    return prevState;
   }
 
-  const hasDiscardAll = player.hand.some(
-    (c) =>
-      c.type === CARD_TYPES.DISCARD_ALL ||
-      c.type === CARD_TYPES.WILD_DISCARD_ALL
-  );
-  if (player.hand.length <= 2 || hasDiscardAll) {
-    if (!state.preCalledUno[playerId]) {
-      state.preCalledUno[playerId] = true;
-      addLog(state, `📣 ${player.name} preparó su grito de ¡UNO!`, 'uno');
-      setBanner(state, '¡UNO PREPARADO!', `${player.name} anunció UNO`, 'uno');
-    }
-    return state;
-  }
-
-  return prevState;
+  const state = cloneState(prevState);
+  state.unoVulnerablePlayerId = null;
+  state.preCalledUno[playerId] = false;
+  addLog(state, `📣 ¡${player.name} anunció UNO!`, 'uno');
+  setBanner(state, '¡UNO!', `${player.name} está a 1 carta de ganar`, 'uno');
+  return state;
 }
 
 /**

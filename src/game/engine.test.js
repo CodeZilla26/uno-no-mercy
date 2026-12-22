@@ -385,6 +385,16 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
       botCount: 1,
       hands: [[c1, c2], [botCard, c2]],
     });
+    // Cannot declare UNO when holding more than 1 card (even with Discard All)
+    const sMany = makeControlledState({
+      botCount: 1,
+      hands: [
+        [c1, c2, createCard({ color: 'red', type: CARD_TYPES.DISCARD_ALL })],
+        [botCard, c2],
+      ],
+    });
+    expect(declareUno(sMany, 'human')).toBe(sMany);
+
     s2 = playCard(s2, 'human', c1.id);
     s2 = declareUno(s2, 'human');
     expect(s2.unoVulnerablePlayerId).toBe(null);
