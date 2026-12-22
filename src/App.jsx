@@ -59,6 +59,7 @@ import {
   joinRoom,
   kickMemberFromRoom,
   leaveRoom,
+  removeMemberOnPageExit,
   subscribeToRoom,
   updateMemberCoin,
   updateMemberReady,
@@ -271,6 +272,7 @@ export default function App() {
 
     const membersMap = activeRoom.members || {};
     const membersList = activeRoom.membersList || [];
+    const onlineByUid = new Map(onlinePlayers.map((p) => [p.uid, p]));
 
     // 1. Transfer host automatically if previous host closed the app / refreshed
     if (
@@ -282,29 +284,48 @@ export default function App() {
       claimRoomHost(activeRoom.code, onlineUid);
     }
 
-    // 2. Detect abandoned human players during an active online match
+    // 2. Detect abandoned human players during an active online match:
+    //    - Removed from `room.members` (via onDisconnect / pagehide / leaveRoom), OR
+    //    - Reconnected back to the main menu (`status === 'available'` without this roomCode) after a fast F5!
     if (
       activeRoom.status === 'playing' &&
       activeRoom.gameState &&
       activeRoom.gameState.phase !== 'game_over'
     ) {
-      const missingHuman = activeRoom.gameState.players.find(
-        (p) => !p.isBot && !p.eliminated && !membersMap[p.id]
-      );
+      const missingHuman = activeRoom.gameState.players.find((p) => {
+        if (p.isBot || p.eliminated || p.id === onlineUid) return false;
+        if (!membersMap[p.id]) return true;
+        const presence = onlineByUid.get(p.id);
+        if (
+          presence &&
+          presence.status === PRESENCE_STATUS.AVAILABLE &&
+          presence.roomCode !== activeRoom.code
+        ) {
+          return true;
+        }
+        return false;
+      });
       if (missingHuman) {
+        if (membersMap[missingHuman.id]) {
+          kickMemberFromRoom(activeRoom.code, missingHuman.id).catch(() => {});
+        }
         forfeitAbandonedPlayer(activeRoom.code, missingHuman.id).catch(() => {});
       }
     }
-  }, [activeRoom, onlineUid]);
+  }, [activeRoom, onlineUid, onlinePlayers]);
 
-  // Speed up room cleanup on browser refresh / tab close (complementing Firebase onDisconnect)
+  // Speed up member removal on browser refresh/close WITHOUT cancelling Firebase onDisconnect
   useEffect(() => {
     if (!activeRoomCode || !onlineUid) return undefined;
     const handlePageExit = () => {
-      leaveRoom(activeRoomCode, onlineUid).catch(() => {});
+      removeMemberOnPageExit(activeRoomCode, onlineUid);
     };
     window.addEventListener('pagehide', handlePageExit);
-    return () => window.removeEventListener('pagehide', handlePageExit);
+    window.addEventListener('beforeunload', handlePageExit);
+    return () => {
+      window.removeEventListener('pagehide', handlePageExit);
+      window.removeEventListener('beforeunload', handlePageExit);
+    };
   }, [activeRoomCode, onlineUid]);
 
   // Reflect in_game / in_room / available presence status automatically

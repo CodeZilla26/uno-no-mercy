@@ -228,6 +228,15 @@ export function claimRoomHost(code, newHostUid) {
   }).catch(() => {});
 }
 
+/**
+ * Best-effort immediate removal on browser refresh/tab close WITHOUT cancelling `onDisconnect()`.
+ * If the browser closes before this write flushes, Firebase's server-side `onDisconnect` still fires.
+ */
+export function removeMemberOnPageExit(code, uid) {
+  if (!code || !uid) return;
+  remove(ref(db, `rooms/${code}/members/${uid}`)).catch(() => {});
+}
+
 export function updateMemberReady(code, uid, ready) {
   return update(ref(db, `rooms/${code}/members/${uid}`), { ready: Boolean(ready) });
 }
