@@ -148,7 +148,7 @@ export default function OnlineHubModal({
                 if (roomError) onClearRoomError();
                 setJoinCode(normalizeRoomCode(e.target.value));
               }}
-              placeholder="CÓDIGO (ej. NM48)"
+              placeholder="Código (NM48)"
               disabled={roomBusy}
               aria-label="Código de sala"
             />

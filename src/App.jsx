@@ -85,7 +85,6 @@ import RouletteModal from './components/RouletteModal.jsx';
 import FinalAttackModal from './components/FinalAttackModal.jsx';
 import MercySaveModal from './components/MercySaveModal.jsx';
 import RulesModal from './components/RulesModal.jsx';
-import CardGalleryModal from './components/CardGalleryModal.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import SandboxPanel from './components/SandboxPanel.jsx';
 import AuthModal from './components/AuthModal.jsx';
@@ -101,7 +100,6 @@ export default function App() {
   const [localMatchKey, setLocalMatchKey] = useState(0);
   const [showPauseMenu, setShowPauseMenu] = useState(false);
   const [showRules, setShowRules] = useState(false);
-  const [showGallery, setShowGallery] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSandbox, setShowSandbox] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -1448,20 +1446,10 @@ export default function App() {
                 className="pause-action-btn"
                 onClick={() => {
                   setShowPauseMenu(false);
-                  setShowGallery(true);
-                }}
-              >
-                🃏 Catálogo de cartas
-              </button>
-              <button
-                type="button"
-                className="pause-action-btn"
-                onClick={() => {
-                  setShowPauseMenu(false);
                   setShowRules(true);
                 }}
               >
-                ❓ Reglas del juego
+                📖 Reglas y Cartas
               </button>
               <button
                 type="button"
@@ -1631,12 +1619,10 @@ export default function App() {
         />
       )}
 
-      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
-
-      {showGallery && (
-        <CardGalleryModal
+      {showRules && (
+        <RulesModal
           includeExpansion={activeGame.includeExpansion}
-          onClose={() => setShowGallery(false)}
+          onClose={() => setShowRules(false)}
         />
       )}
 

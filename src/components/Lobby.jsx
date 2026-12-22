@@ -6,7 +6,6 @@ import {
 } from '../game/constants.js';
 import { sfx } from '../utils/sound.js';
 import UnoCard from './UnoCard.jsx';
-import CardGalleryModal from './CardGalleryModal.jsx';
 import RulesModal from './RulesModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
 
@@ -27,7 +26,6 @@ export default function Lobby({
   onStart,
 }) {
   const [showMatchSetup, setShowMatchSetup] = useState(false);
-  const [showGallery, setShowGallery] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -169,37 +167,21 @@ export default function Lobby({
           </span>
         </button>
 
-        <div className="home-secondary-row">
-          <button
-            type="button"
-            className="home-tile-btn"
-            onClick={() => {
-              sfx.select();
-              setShowGallery(true);
-            }}
-          >
-            <span className="tile-icon">🃏</span>
-            <div>
-              <strong>Catálogo</strong>
-              <small>{activeDeckCount} cartas</small>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className="home-tile-btn"
-            onClick={() => {
-              sfx.select();
-              setShowRules(true);
-            }}
-          >
-            <span className="tile-icon">❓</span>
-            <div>
-              <strong>Reglas</strong>
-              <small>Fichas y combos</small>
-            </div>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="home-tile-btn full-width"
+          onClick={() => {
+            sfx.select();
+            setShowRules(true);
+          }}
+        >
+          <span className="tile-icon">📖</span>
+          <div className="home-tile-copy">
+            <strong>Reglas y Cartas</strong>
+            <small>Fichas, combos y las {activeDeckCount} cartas de la baraja</small>
+          </div>
+          <span className="home-tile-chevron">›</span>
+        </button>
 
         <div className="creator-footer-tag">
           <span>Creado por</span>
@@ -324,14 +306,12 @@ export default function Lobby({
         </div>
       )}
 
-      {showGallery && (
-        <CardGalleryModal
+      {showRules && (
+        <RulesModal
           includeExpansion={profile.includeExpansion}
-          onClose={() => setShowGallery(false)}
+          onClose={() => setShowRules(false)}
         />
       )}
-
-      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
 
       {showSettings && (
         <SettingsModal
