@@ -4817,3 +4817,79 @@ textarea {
 .creator-credits-card b {
   color: #ffd43b;
 }
+
+
+/* ==================== HAND CAROUSEL DESKTOP ARROWS & SCROLLBAR ==================== */
+
+.hand-carousel-shell {
+  position: relative;
+  width: 100%;
+}
+
+.hand-nav-arrow {
+  position: absolute;
+  top: 56%;
+  transform: translateY(-50%);
+  z-index: 55;
+  width: 38px;
+  height: 58px;
+  border-radius: 14px;
+  background: rgba(14, 11, 24, 0.88);
+  border: 1.5px solid rgba(255, 212, 59, 0.65);
+  color: #ffd43b;
+  font-size: 1.9rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.hand-nav-arrow.left {
+  left: 4px;
+}
+
+.hand-nav-arrow.right {
+  right: 4px;
+}
+
+.hand-nav-arrow:hover {
+  background: rgba(229, 37, 33, 0.92);
+  border-color: #fff;
+  color: #fff;
+  transform: translateY(-50%) scale(1.06);
+}
+
+.hand-nav-arrow:active {
+  transform: translateY(-50%) scale(0.95);
+}
+
+/* Subtle horizontal scrollbar on PC mouse devices while keeping mobile clean */
+@media (pointer: fine) {
+  .apk-hand-carousel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 212, 59, 0.45) rgba(255, 255, 255, 0.06);
+    padding-bottom: 10px;
+  }
+
+  .apk-hand-carousel::-webkit-scrollbar {
+    display: block;
+    height: 6px;
+  }
+
+  .apk-hand-carousel::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 999px;
+  }
+
+  .apk-hand-carousel::-webkit-scrollbar-thumb {
+    background: rgba(255, 212, 59, 0.45);
+    border-radius: 999px;
+  }
+
+  .apk-hand-carousel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 212, 59, 0.75);
+  }
+}

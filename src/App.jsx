@@ -91,6 +91,7 @@ import AuthModal from './components/AuthModal.jsx';
 import OnlineHubModal from './components/OnlineHubModal.jsx';
 import RoomLobbyModal from './components/RoomLobbyModal.jsx';
 import InviteToast from './components/InviteToast.jsx';
+import HandCarousel from './components/HandCarousel.jsx';
 
 export default function App() {
   const [profile, setProfile] = useState(() => loadProfile());
@@ -1285,45 +1286,21 @@ export default function App() {
               </button>
             </div>
 
-            {/* Swipeable Single-Row Hand */}
+            {/* Swipeable Single-Row Hand with Desktop Arrow Controls */}
             {me.eliminated ? (
               <div className="eliminated-notice">
                 ☠️ Superaste las {MERCY_LIMIT} cartas y quedaste eliminado.
               </div>
             ) : (
-              <div className="apk-hand-carousel">
-                <div className="apk-hand-track">
-                  {sortedMyHand.map((card) => {
-                    const playable =
-                      isMyTurn &&
-                      canPlayCard(card, activeGame, {
-                        useNoMercyCoin: effectiveArmedNoMercy,
-                      });
-                    const isSelected = selectedCard?.id === card.id;
-                    const boostLabel =
-                      effectiveArmedNoMercy && card.drawValue > 0 && playable
-                        ? `×2→+${card.drawValue * 2}`
-                        : null;
-
-                    return (
-                      <div
-                        key={card.id}
-                        className={`apk-hand-slot ${isSelected ? 'is-selected' : ''}`}
-                      >
-                        <UnoCard
-                          card={card}
-                          size="md"
-                          playable={playable}
-                          selected={isSelected}
-                          disabled={!playable}
-                          boostLabel={boostLabel}
-                          onClick={handleCardTap}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <HandCarousel
+                cards={sortedMyHand}
+                isMyTurn={isMyTurn}
+                activeGame={activeGame}
+                effectiveArmedNoMercy={effectiveArmedNoMercy}
+                selectedCardId={selectedCard?.id || null}
+                canPlayCardFn={canPlayCard}
+                onCardTap={handleCardTap}
+              />
             )}
           </section>
         </main>
