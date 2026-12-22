@@ -128,6 +128,7 @@ export default function App() {
   const recordedMatchKeyRef = useRef(null);
   const lastBannerIdRef = useRef(null);
   const lastInviteCountRef = useRef(0);
+  const leavingRoomRef = useRef(false);
 
   const markRecentlyInvited = useCallback((targetUid) => {
     setInvitedUids((prev) => new Set([...prev, targetUid]));
@@ -240,6 +241,7 @@ export default function App() {
     if (!activeRoomCode || !onlineUid) return undefined;
 
     const unsubRoom = subscribeToRoom(activeRoomCode, onlineUid, (roomData) => {
+      if (leavingRoomRef.current) return;
       if (!roomData || !roomData.members?.[onlineUid]) {
         setActiveRoom(null);
         setActiveRoomCode(null);
@@ -465,6 +467,7 @@ export default function App() {
 
   const handleCreateRoom = async () => {
     if (!onlineUser) return;
+    leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
     try {
@@ -486,6 +489,7 @@ export default function App() {
 
   const handleJoinRoom = async (codeInput) => {
     if (!onlineUser) return;
+    leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
     try {
@@ -503,6 +507,7 @@ export default function App() {
 
   const handleQuickInviteFromHub = async (targetUid) => {
     if (!onlineUser) return;
+    leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
     try {
@@ -542,6 +547,7 @@ export default function App() {
 
   const handleAcceptInvite = async (invite) => {
     if (!onlineUser || !invite) return;
+    leavingRoomRef.current = false;
     await removeRoomInvite(onlineUser.uid, invite.id);
     if (activeRoomCode && activeRoomCode !== invite.roomCode) {
       if (isOnlineMatch) {
@@ -572,20 +578,28 @@ export default function App() {
   const handleLeaveRoom = async () => {
     const codeToLeave = activeRoomCode;
     const wasPlaying = isOnlineMatch;
+    const matchAlreadyOver = activeGame?.phase === 'game_over';
+
+    // Immediately ignore any further snapshots from this room and return straight to Main Menu
+    leavingRoomRef.current = true;
     setActiveRoomCode(null);
     setActiveRoom(null);
     setInvitedUids(new Set());
     setShowPauseMenu(false);
+    setShowOnlineHub(false);
     setArmedNoMercy(false);
     setSelectedCardId(null);
 
-    if (codeToLeave && onlineUser?.uid) {
-      if (wasPlaying) {
-        await forfeitAbandonedPlayer(codeToLeave, onlineUser.uid).catch(() => {});
+    try {
+      if (codeToLeave && onlineUser?.uid) {
+        if (wasPlaying && !matchAlreadyOver) {
+          await forfeitAbandonedPlayer(codeToLeave, onlineUser.uid).catch(() => {});
+        }
+        await leaveRoom(codeToLeave, onlineUser.uid).catch(() => {});
       }
-      await leaveRoom(codeToLeave, onlineUser.uid).catch(() => {});
+    } finally {
+      leavingRoomRef.current = false;
     }
-    setShowOnlineHub(true);
   };
 
   const handleStartOnlineMatch = async (room) => {

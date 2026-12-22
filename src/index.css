@@ -4826,44 +4826,63 @@ textarea {
   width: 100%;
 }
 
-.hand-nav-arrow {
+.hand-edge-zone {
   position: absolute;
-  top: 56%;
-  transform: translateY(-50%);
+  top: 14px;
+  bottom: 8px;
+  width: 48px;
   z-index: 55;
-  width: 38px;
-  height: 58px;
-  border-radius: 14px;
-  background: rgba(14, 11, 24, 0.88);
-  border: 1.5px solid rgba(255, 212, 59, 0.65);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.hand-edge-zone.left {
+  left: 0;
+  justify-content: flex-start;
+  padding-left: 4px;
+  background: linear-gradient(90deg, rgba(13, 12, 22, 0.92) 0%, rgba(13, 12, 22, 0.55) 55%, transparent 100%);
+  border-radius: 12px 0 0 12px;
+}
+
+.hand-edge-zone.right {
+  right: 0;
+  justify-content: flex-end;
+  padding-right: 4px;
+  background: linear-gradient(270deg, rgba(13, 12, 22, 0.92) 0%, rgba(13, 12, 22, 0.55) 55%, transparent 100%);
+  border-radius: 0 12px 12px 0;
+}
+
+.hand-nav-arrow {
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #3d121c 0%, #1a0d17 75%);
+  border: 2px solid #ffd43b;
   color: #ffd43b;
-  font-size: 1.9rem;
-  line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(6px);
-  transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7), 0 0 14px rgba(229, 37, 33, 0.35);
+  transition: transform 0.14s ease, background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
 }
 
-.hand-nav-arrow.left {
-  left: 4px;
-}
-
-.hand-nav-arrow.right {
-  right: 4px;
+.hand-arrow-svg {
+  width: 18px;
+  height: 18px;
 }
 
 .hand-nav-arrow:hover {
-  background: rgba(229, 37, 33, 0.92);
-  border-color: #fff;
-  color: #fff;
-  transform: translateY(-50%) scale(1.06);
+  background: linear-gradient(135deg, #ff3b30 0%, #b8101c 100%);
+  border-color: #fff3b0;
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(229, 37, 33, 0.6), 0 0 16px rgba(255, 212, 59, 0.45);
+  transform: scale(1.1);
 }
 
 .hand-nav-arrow:active {
-  transform: translateY(-50%) scale(0.95);
+  transform: scale(0.92);
 }
 
 /* Subtle horizontal scrollbar on PC mouse devices while keeping mobile clean */

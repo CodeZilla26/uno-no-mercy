@@ -67,15 +67,26 @@ export default function HandCarousel({
   return (
     <div className="hand-carousel-shell">
       {canScrollLeft && (
-        <button
-          type="button"
-          className="hand-nav-arrow left"
-          onClick={() => scrollByStep(-1)}
-          aria-label="Ver cartas a la izquierda"
-          title="Desplazar mano a la izquierda"
-        >
-          ‹
-        </button>
+        <div className="hand-edge-zone left">
+          <button
+            type="button"
+            className="hand-nav-arrow left"
+            onClick={() => scrollByStep(-1)}
+            aria-label="Ver cartas a la izquierda"
+            title="Desplazar mano a la izquierda"
+          >
+            <svg viewBox="0 0 24 24" className="hand-arrow-svg" aria-hidden="true">
+              <path
+                d="M14.5 5.5L8 12l6.5 6.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       )}
 
       <div
@@ -117,15 +128,26 @@ export default function HandCarousel({
       </div>
 
       {canScrollRight && (
-        <button
-          type="button"
-          className="hand-nav-arrow right"
-          onClick={() => scrollByStep(1)}
-          aria-label="Ver cartas a la derecha"
-          title="Desplazar mano a la derecha"
-        >
-          ›
-        </button>
+        <div className="hand-edge-zone right">
+          <button
+            type="button"
+            className="hand-nav-arrow right"
+            onClick={() => scrollByStep(1)}
+            aria-label="Ver cartas a la derecha"
+            title="Desplazar mano a la derecha"
+          >
+            <svg viewBox="0 0 24 24" className="hand-arrow-svg" aria-hidden="true">
+              <path
+                d="M9.5 5.5L16 12l-6.5 6.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
       )}
     </div>
   );
