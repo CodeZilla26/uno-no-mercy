@@ -1,7 +1,11 @@
 import { ref, runTransaction, update } from 'firebase/database';
 import { db } from './config.js';
 import { BOT_NAMES, COIN_SIDES } from '../game/constants.js';
-import { createInitialGameState } from '../game/engine.js';
+import {
+  createInitialGameState,
+  getActivePlayers,
+  getNextActivePlayerIndex,
+} from '../game/engine.js';
 
 /**
  * Firebase Realtime Database rejects `undefined` values anywhere in a payload.
@@ -83,6 +87,7 @@ export function hydrateGameState(raw) {
     unoVulnerablePlayerId: raw.unoVulnerablePlayerId || null,
     winnerId: raw.winnerId || null,
     winReason: raw.winReason || null,
+    abandonedByName: raw.abandonedByName || null,
     hasDrawnThisTurn: Boolean(raw.hasDrawnThisTurn),
     pendingDraw: Number(raw.pendingDraw || 0),
     lastDrawValue: Number(raw.lastDrawValue || 0),
@@ -180,39 +185,107 @@ export async function returnRoomToLobby(room) {
 }
 
 /**
- * If a human leaves mid-match, converts their seat to an AI bot so the remaining
- * players' match never stalls on an abandoned turn.
+ * Pure reducer that handles a player abandoning an online match (quit, tab closed, or refresh).
+ * - Removes their cards from play and marks them eliminated + abandoned.
+ * - If only 1 active player remains, crowns them winner immediately with `winReason = 'opponent_abandoned'`.
+ * - Otherwise unblocks any pending modal/turn held by the abandoned player so the rest keep playing.
  */
-export async function convertOnlinePlayerToBot(roomCode, playerId) {
-  if (!roomCode || !playerId) return;
-  await commitOnlineGameAction(roomCode, (state) => {
-    if (!state || state.phase === 'game_over') return state;
-    const idx = state.players.findIndex((p) => p.id === playerId);
-    if (idx === -1 || state.players[idx].isBot) return state;
+export function applyPlayerAbandonment(prevState, abandonedPlayerId) {
+  if (!prevState || prevState.phase === 'game_over') return prevState;
+  const idx = prevState.players.findIndex((p) => p.id === abandonedPlayerId);
+  if (idx === -1 || prevState.players[idx].eliminated) return prevState;
 
-    const nextPlayers = state.players.map((p, i) =>
-      i === idx
-        ? {
-            ...p,
-            isBot: true,
-            name: `${p.name} (Bot)`,
-            avatar: '🤖',
-          }
-        : p
-    );
+  const quitter = prevState.players[idx];
+  const nextPlayers = prevState.players.map((p, i) =>
+    i === idx
+      ? {
+          ...p,
+          hand: [],
+          eliminated: true,
+          abandoned: true,
+        }
+      : { ...p, hand: [...p.hand], coin: { ...p.coin } }
+  );
 
-    return {
-      ...state,
-      players: nextPlayers,
-      logs: [
-        {
-          id: Date.now(),
-          text: `🤖 ${state.players[idx].name} salió de la partida. Un Bot tomó su lugar.`,
-          tone: 'system',
-          turn: state.turnCount,
-        },
-        ...state.logs,
-      ].slice(0, 80),
+  const nextState = {
+    ...prevState,
+    players: nextPlayers,
+    removedCards: [...(prevState.removedCards || []), ...(quitter.hand || [])],
+    preCalledUno: { ...(prevState.preCalledUno || {}) },
+    logs: [
+      {
+        id: Date.now() + Math.random(),
+        text: `🚪 ${quitter.name} abandonó la sala.`,
+        tone: 'warning',
+        turn: prevState.turnCount,
+      },
+      ...(prevState.logs || []),
+    ].slice(0, 80),
+  };
+
+  delete nextState.preCalledUno[quitter.id];
+  if (nextState.unoVulnerablePlayerId === quitter.id) {
+    nextState.unoVulnerablePlayerId = null;
+  }
+
+  // If the quitter was holding a blocking modal/decision, release it cleanly
+  const pendingActorId =
+    nextState.pendingAction?.playerId || nextState.pendingAction?.victimId;
+  if (pendingActorId === quitter.id) {
+    nextState.phase = 'playing';
+    nextState.pendingAction = null;
+  }
+
+  const remainingActive = getActivePlayers(nextState);
+  if (remainingActive.length === 1) {
+    const winner = remainingActive[0];
+    nextState.phase = 'game_over';
+    nextState.winnerId = winner.id;
+    nextState.winReason = 'opponent_abandoned';
+    nextState.abandonedByName = quitter.name;
+    nextState.pendingAction = null;
+    nextState.unoVulnerablePlayerId = null;
+    nextState.banner = {
+      id: Date.now() + Math.random(),
+      title: '¡VICTORIA POR ABANDONO!',
+      subtitle: `${quitter.name} abandonó la sala`,
+      tone: 'win',
     };
-  });
+    nextState.logs = [
+      {
+        id: Date.now() + Math.random(),
+        text: `🏆 ${winner.name} ganó la partida porque ${quitter.name} abandonó la sala.`,
+        tone: 'win',
+        turn: nextState.turnCount,
+      },
+      ...nextState.logs,
+    ].slice(0, 80);
+    return nextState;
+  }
+
+  // 2+ players still active: if it was the quitter's turn, advance turn smoothly
+  if (nextState.currentPlayerIndex === idx) {
+    nextState.hasDrawnThisTurn = false;
+    nextState.currentPlayerIndex = getNextActivePlayerIndex(nextState, idx, 1);
+    nextState.turnCount = (nextState.turnCount || 1) + 1;
+  }
+
+  nextState.banner = {
+    id: Date.now() + Math.random(),
+    title: `${quitter.name} ABANDONÓ`,
+    subtitle: 'La partida continúa con los jugadores restantes',
+    tone: 'warning',
+  };
+
+  return nextState;
+}
+
+/**
+ * Transactionally forfeits an abandoned online player in Firebase.
+ */
+export async function forfeitAbandonedPlayer(roomCode, playerId) {
+  if (!roomCode || !playerId) return null;
+  return commitOnlineGameAction(roomCode, (state) =>
+    applyPlayerAbandonment(state, playerId)
+  );
 }

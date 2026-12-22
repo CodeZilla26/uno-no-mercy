@@ -173,32 +173,24 @@ export async function leaveRoom(code, uid) {
 }
 
 /**
- * Subscribes to live changes of a room and registers automatic disconnect cleanup
- * on the current player's waiting-room membership.
+ * Subscribes to live changes of a room and keeps automatic `onDisconnect()` cleanup
+ * active so closing the app or refreshing the page immediately removes the member.
  */
 export function subscribeToRoom(code, myUid, callback) {
   if (!code) return () => {};
   const roomRef = ref(db, `rooms/${code}`);
   const myMemberRef = myUid ? ref(db, `rooms/${code}/members/${myUid}`) : null;
-  let disconnectArmed = false;
+  const connectedRef = ref(db, '.info/connected');
 
-  const armDisconnect = () => {
-    if (!myMemberRef || disconnectArmed) return;
-    disconnectArmed = true;
-    onDisconnect(myMemberRef)
-      .remove()
-      .catch(() => {});
-  };
-
-  const disarmDisconnect = () => {
-    if (!myMemberRef || !disconnectArmed) return;
-    disconnectArmed = false;
-    onDisconnect(myMemberRef)
-      .cancel()
-      .catch(() => {});
-  };
-
-  armDisconnect();
+  const unsubConnected = myMemberRef
+    ? onValue(connectedRef, (connSnap) => {
+        if (connSnap.val() === true) {
+          onDisconnect(myMemberRef)
+            .remove()
+            .catch(() => {});
+        }
+      })
+    : () => {};
 
   const unsub = onValue(roomRef, (snap) => {
     if (!snap.exists()) {
@@ -206,13 +198,6 @@ export function subscribeToRoom(code, myUid, callback) {
       return;
     }
     const raw = snap.val();
-
-    // Only auto-remove on disconnect while waiting in lobby, NOT during active gameplay
-    if (raw.status === 'playing') {
-      disarmDisconnect();
-    } else {
-      armDisconnect();
-    }
 
     const membersList = Object.values(raw.members || {}).sort(
       (a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)
@@ -226,8 +211,21 @@ export function subscribeToRoom(code, myUid, callback) {
 
   return () => {
     unsub();
-    disarmDisconnect();
+    unsubConnected();
+    if (myMemberRef) {
+      onDisconnect(myMemberRef)
+        .cancel()
+        .catch(() => {});
+    }
   };
+}
+
+export function claimRoomHost(code, newHostUid) {
+  if (!code || !newHostUid) return Promise.resolve();
+  return update(ref(db, `rooms/${code}`), {
+    hostUid: newHostUid,
+    [`members/${newHostUid}/ready`]: true,
+  }).catch(() => {});
 }
 
 export function updateMemberReady(code, uid, ready) {

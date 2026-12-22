@@ -55,6 +55,7 @@ import {
   updatePresenceFields,
 } from './firebase/presence.js';
 import {
+  claimRoomHost,
   createRoom,
   joinRoom,
   kickMemberFromRoom,
@@ -71,7 +72,7 @@ import {
 } from './firebase/invites.js';
 import {
   commitOnlineGameAction,
-  convertOnlinePlayerToBot,
+  forfeitAbandonedPlayer,
   returnRoomToLobby,
   startOnlineGameInRoom,
 } from './firebase/onlineGame.js';
@@ -263,6 +264,48 @@ export default function App() {
     return () => unsubRoom();
   }, [activeRoomCode, onlineUid]);
 
+  // Auto-claim Host if host disconnected/refreshed, and forfeit any human who disappeared mid-match
+  useEffect(() => {
+    if (!activeRoom || !onlineUid) return;
+
+    const membersMap = activeRoom.members || {};
+    const membersList = activeRoom.membersList || [];
+
+    // 1. Transfer host automatically if previous host closed the app / refreshed
+    if (
+      activeRoom.hostUid &&
+      !membersMap[activeRoom.hostUid] &&
+      membersList.length > 0 &&
+      membersList[0].uid === onlineUid
+    ) {
+      claimRoomHost(activeRoom.code, onlineUid);
+    }
+
+    // 2. Detect abandoned human players during an active online match
+    if (
+      activeRoom.status === 'playing' &&
+      activeRoom.gameState &&
+      activeRoom.gameState.phase !== 'game_over'
+    ) {
+      const missingHuman = activeRoom.gameState.players.find(
+        (p) => !p.isBot && !p.eliminated && !membersMap[p.id]
+      );
+      if (missingHuman) {
+        forfeitAbandonedPlayer(activeRoom.code, missingHuman.id).catch(() => {});
+      }
+    }
+  }, [activeRoom, onlineUid]);
+
+  // Speed up room cleanup on browser refresh / tab close (complementing Firebase onDisconnect)
+  useEffect(() => {
+    if (!activeRoomCode || !onlineUid) return undefined;
+    const handlePageExit = () => {
+      leaveRoom(activeRoomCode, onlineUid).catch(() => {});
+    };
+    window.addEventListener('pagehide', handlePageExit);
+    return () => window.removeEventListener('pagehide', handlePageExit);
+  }, [activeRoomCode, onlineUid]);
+
   // Reflect in_game / in_room / available presence status automatically
   const isInActiveMatch = Boolean(activeGame);
   useEffect(() => {
@@ -403,7 +446,7 @@ export default function App() {
   const handleLogoutOnline = async () => {
     if (activeRoomCode && onlineUser?.uid) {
       if (isOnlineMatch) {
-        await convertOnlinePlayerToBot(activeRoomCode, onlineUser.uid).catch(() => {});
+        await forfeitAbandonedPlayer(activeRoomCode, onlineUser.uid).catch(() => {});
       }
       await leaveRoom(activeRoomCode, onlineUser.uid).catch(() => {});
     }
@@ -502,7 +545,7 @@ export default function App() {
     await removeRoomInvite(onlineUser.uid, invite.id);
     if (activeRoomCode && activeRoomCode !== invite.roomCode) {
       if (isOnlineMatch) {
-        await convertOnlinePlayerToBot(activeRoomCode, onlineUser.uid).catch(() => {});
+        await forfeitAbandonedPlayer(activeRoomCode, onlineUser.uid).catch(() => {});
       }
       await leaveRoom(activeRoomCode, onlineUser.uid).catch(() => {});
     }
@@ -538,7 +581,7 @@ export default function App() {
 
     if (codeToLeave && onlineUser?.uid) {
       if (wasPlaying) {
-        await convertOnlinePlayerToBot(codeToLeave, onlineUser.uid).catch(() => {});
+        await forfeitAbandonedPlayer(codeToLeave, onlineUser.uid).catch(() => {});
       }
       await leaveRoom(codeToLeave, onlineUser.uid).catch(() => {});
     }
@@ -1586,14 +1629,19 @@ export default function App() {
               {winner.id === myPlayerId ? '🏆' : winner.avatar || '🤖'}
             </div>
             <h2>
-              {winner.id === myPlayerId
-                ? '¡VICTORIA SIN PIEDAD!'
-                : `${winner.name} ganó la partida`}
+              {activeGame.winReason === 'opponent_abandoned' &&
+              winner.id === myPlayerId
+                ? '¡GANASTE POR ABANDONO!'
+                : winner.id === myPlayerId
+                  ? '¡VICTORIA SIN PIEDAD!'
+                  : `${winner.name} ganó la partida`}
             </h2>
             <p className="modal-subtitle">
-              {activeGame.winReason === 'empty_hand'
-                ? `${winner.name} se quedó sin cartas en el turno #${activeGame.turnCount}.`
-                : `${winner.name} fue el último jugador en pie tras la regla de 25 cartas.`}
+              {activeGame.winReason === 'opponent_abandoned'
+                ? `${activeGame.abandonedByName || 'El otro jugador'} abandonó la sala. ¡Has ganado la partida automáticamente!`
+                : activeGame.winReason === 'empty_hand'
+                  ? `${winner.name} se quedó sin cartas en el turno #${activeGame.turnCount}.`
+                  : `${winner.name} fue el último jugador en pie tras la regla de 25 cartas.`}
             </p>
             <div className="winner-actions">
               {isOnlineMatch ? (

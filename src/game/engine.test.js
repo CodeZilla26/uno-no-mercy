@@ -22,6 +22,7 @@ import {
   resolveWildDiscardColor,
 } from './engine.js';
 import {
+  applyPlayerAbandonment,
   hydrateGameState,
   serializeGameState,
 } from '../firebase/onlineGame.js';
@@ -452,5 +453,35 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     expect(hydrated.preCalledUno).toEqual({});
     expect(Array.isArray(hydrated.players[1].hand)).toBe(true);
     expect(hydrated.players[1].hand.length).toBe(0);
+  });
+
+  it('handles online abandonment: crowns remaining player in 1v1 and advances turn in 3-player', () => {
+    // 1v1 abandonment -> immediate victory by opponent_abandoned
+    const s1v1 = createInitialGameState({
+      customPlayers: [
+        { id: 'uid-a', name: '@alice', isBot: false, coinSide: COIN_SIDES.MERCY },
+        { id: 'uid-b', name: '@bob', isBot: false, coinSide: COIN_SIDES.NO_MERCY },
+      ],
+    });
+    const after1v1 = applyPlayerAbandonment(s1v1, 'uid-b');
+    expect(after1v1.phase).toBe('game_over');
+    expect(after1v1.winnerId).toBe('uid-a');
+    expect(after1v1.winReason).toBe('opponent_abandoned');
+    expect(after1v1.abandonedByName).toBe('@bob');
+
+    // 3-player abandonment while quitter held the turn -> unblocks and moves to next player
+    const s3p = createInitialGameState({
+      customPlayers: [
+        { id: 'uid-a', name: '@alice', isBot: false, coinSide: COIN_SIDES.MERCY },
+        { id: 'uid-b', name: '@bob', isBot: false, coinSide: COIN_SIDES.NO_MERCY },
+        { id: 'uid-c', name: '@carol', isBot: false, coinSide: COIN_SIDES.MERCY },
+      ],
+    });
+    s3p.currentPlayerIndex = 0; // Alice's turn
+    const after3p = applyPlayerAbandonment(s3p, 'uid-a');
+    expect(after3p.phase).toBe('playing');
+    expect(after3p.players[0].eliminated).toBe(true);
+    expect(after3p.players[0].abandoned).toBe(true);
+    expect(after3p.currentPlayerIndex).toBe(1); // Advances cleanly to Bob
   });
 });

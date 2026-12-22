@@ -65,7 +65,11 @@ export default function OpponentSeat({
 
           <div className="pod-sub-row">
             <span className="pod-limit-text">
-              {player.eliminated ? 'ELIMINADO' : `${count}/${MERCY_LIMIT}`}
+              {player.abandoned
+                ? 'ABANDONÓ'
+                : player.eliminated
+                  ? 'ELIMINADO'
+                  : `${count}/${MERCY_LIMIT}`}
             </span>
 
             {coinSide && !player.eliminated && (
