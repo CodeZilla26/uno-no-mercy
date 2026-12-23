@@ -22,7 +22,7 @@ export function createCard({ color, type, value = null }) {
 }
 
 /**
- * Builds an authentic UNO Show 'em No Mercy deck (168 base + 20 expansion cards).
+ * Builds an authentic UNO Show 'em No Mercy deck (168 base + 24 expansion cards = 192 total).
  */
 export function createNoMercyDeck({ includeExpansion = true } = {}) {
   const deck = [];
@@ -34,8 +34,8 @@ export function createNoMercyDeck({ includeExpansion = true } = {}) {
       deck.push(createCard({ color, type: CARD_TYPES.NUMBER, value: num }));
     }
 
-    // 2 x +2 per color (8 cards)
-    for (let i = 0; i < 2; i++) {
+    // 3 x +2 per color (12 cards)
+    for (let i = 0; i < 3; i++) {
       deck.push(createCard({ color, type: CARD_TYPES.DRAW2 }));
     }
 
@@ -86,9 +86,9 @@ export function createNoMercyDeck({ includeExpansion = true } = {}) {
     deck.push(createCard({ color: 'wild', type: CARD_TYPES.WILD_COLOR_ROULETTE }));
   }
 
-  // Expansion Wilds (12 cards)
+  // Expansion Wilds (16 cards)
   if (includeExpansion) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       deck.push(createCard({ color: 'wild', type: CARD_TYPES.WILD_DISCARD_ALL }));
     }
     for (let i = 0; i < 4; i++) {

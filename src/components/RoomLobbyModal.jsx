@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { BOT_NAMES, COIN_SIDES } from '../game/constants.js';
+import {
+  BASE_DECK_COUNT,
+  BOT_NAMES,
+  COIN_SIDES,
+  EXPANSION_DECK_COUNT,
+} from '../game/constants.js';
 import { PRESENCE_STATUS } from '../firebase/presence.js';
 import { MAX_ROOM_PLAYERS } from '../firebase/rooms.js';
 import { sfx } from '../utils/sound.js';
@@ -313,7 +318,7 @@ export default function RoomLobbyModal({
                   onChangeCoin(COIN_SIDES.NO_MERCY);
                 }}
               >
-                🔥 No Mercy (×2 Robo)
+                🔥 No Mercy (×2 Toma)
               </button>
             </div>
           </div>
@@ -338,7 +343,7 @@ export default function RoomLobbyModal({
                       onUpdateSettings({ includeExpansion: true })
                     }
                   >
-                    ✨ Exp (184)
+                    ✨ Exp ({EXPANSION_DECK_COUNT})
                   </button>
                   <button
                     type="button"
@@ -347,13 +352,13 @@ export default function RoomLobbyModal({
                       onUpdateSettings({ includeExpansion: false })
                     }
                   >
-                    Base (164)
+                    Base ({BASE_DECK_COUNT})
                   </button>
                 </div>
               </div>
 
               <div className="room-setting-line">
-                <span>Robo normal</span>
+                <span>Al tomar</span>
                 <div className="mini-toggle">
                   <button
                     type="button"
@@ -398,13 +403,13 @@ export default function RoomLobbyModal({
             <div className="room-settings-readonly">
               <span>
                 {room.settings?.includeExpansion
-                  ? '✨ Con Expansión (184)'
-                  : 'Mazo Base (164)'}
+                  ? `✨ Con Expansión (${EXPANSION_DECK_COUNT})`
+                  : `Mazo Base (${BASE_DECK_COUNT})`}
               </span>
               <span>
                 {room.settings?.drawMode === 'until_playable'
-                  ? 'Robar hasta jugar'
-                  : 'Robar 1 carta'}
+                  ? 'Tomar hasta jugar'
+                  : 'Tomar 1 carta'}
               </span>
               <span>Bots: {botFill}</span>
             </div>

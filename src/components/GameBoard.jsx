@@ -564,10 +564,10 @@ export default function GameBoard({
                     onClick={handleDrawClick}
                   >
                     {activeGame.pendingDraw > 0
-                      ? `Robar +${activeGame.pendingDraw}`
+                      ? `Tomar +${activeGame.pendingDraw}`
                       : activeGame.hasDrawnThisTurn
                         ? 'Pasar'
-                        : 'Robar'}
+                        : 'Tomar'}
                   </button>
                 )}
               </div>
@@ -628,7 +628,7 @@ export default function GameBoard({
                     className={`thumb-coin-btn mercy ${me.coin.used ? 'used' : ''}`}
                     disabled={!isMyTurn || me.coin.used}
                     onClick={handleUseMercyCoin}
-                    title="Usar Ficha Mercy (pon mano bajo mazo y roba 7)"
+                    title="Usar Ficha Mercy (pon mano bajo mazo y toma 7)"
                   >
                     <span className="thumb-coin-icon">🛡️</span>
                     <span className="thumb-coin-label">
@@ -643,7 +643,7 @@ export default function GameBoard({
                     }`}
                     disabled={!isMyTurn || me.coin.used}
                     onClick={handleToggleNoMercy}
-                    title="Activar Ficha No Mercy (×2 a tu carta de robo)"
+                    title="Activar Ficha No Mercy (×2 a tu carta para tomar)"
                   >
                     <span className="thumb-coin-icon">🔥</span>
                     <span className="thumb-coin-label">
@@ -912,7 +912,7 @@ export default function GameBoard({
             title="Elige el nuevo color activo"
             subtitle={
               activeGame.pendingAction.doubledByNoMercy
-                ? '🔥 Ficha No Mercy activada: el robo de esta carta se duplicará.'
+                ? '🔥 Ficha No Mercy activada: las cartas a tomar se duplicarán.'
                 : 'Tu carta comodín cambiará el color en juego.'
             }
             onSelectColor={(color) => {
@@ -951,7 +951,7 @@ export default function GameBoard({
         activeGame.pendingAction?.victimId === myPlayerId && (
           <ColorPickerModal
             title="🎡 ¡Ruleta de Color!"
-            subtitle="Elige un color: revelarás y robarás cartas hasta que salga ese color (los comodines no cuentan) y perderás tu turno."
+            subtitle="Elige un color: revelarás y tomarás cartas hasta que salga ese color (los comodines no cuentan) y perderás tu turno."
             onSelectColor={(color) => {
               sfx.heavyAttack();
               dispatchGameAction((prev) => resolveColorRoulette(prev, color));

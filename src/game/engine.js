@@ -154,7 +154,7 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
   if (isEmergencySave) {
     addLog(
       state,
-      `🛡️ ¡${player.name} activó su ficha MERCY para evitar la eliminación (tenía ${discardedCount} cartas)! Puso su mano bajo el mazo y robó ${drawn} nuevas.`,
+      `🛡️ ¡${player.name} activó su ficha MERCY para evitar la eliminación (tenía ${discardedCount} cartas)! Puso su mano bajo el mazo y tomó ${drawn} nuevas.`,
       'special'
     );
     setBanner(
@@ -166,7 +166,7 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
   } else {
     addLog(
       state,
-      `🛡️ ¡${player.name} activó su ficha MERCY! Colocó ${discardedCount} cartas bajo el mazo y robó ${drawn} nuevas.`,
+      `🛡️ ¡${player.name} activó su ficha MERCY! Colocó ${discardedCount} cartas bajo el mazo y tomó ${drawn} nuevas.`,
       'special'
     );
     setBanner(
@@ -554,7 +554,7 @@ export function catchUno(prevState, catcherId) {
   state.unoVulnerablePlayerId = null;
   addLog(
     state,
-    `🚨 ¡${catcher.name} atrapó a ${target.name} sin decir UNO! ${target.name} roba +${drawn.length} cartas.`,
+    `🚨 ¡${catcher.name} atrapó a ${target.name} sin decir UNO! ${target.name} toma +${drawn.length} cartas.`,
     'warning'
   );
   setBanner(
@@ -775,7 +775,7 @@ function finalizeCardEffect(
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
-        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o tomar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -797,7 +797,7 @@ function finalizeCardEffect(
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
-        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o tomar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -842,7 +842,7 @@ function finalizeCardEffect(
       setBanner(
         state,
         `¡COMODÍN +6${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o tomar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -887,7 +887,7 @@ function finalizeCardEffect(
       setBanner(
         state,
         `¡COMODÍN +10${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o tomar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -1014,8 +1014,8 @@ function finalizeCardEffect(
       addLog(
         state,
         megaTrigger
-          ? `⚔️ ¡ATAQUE FINAL DEFINITIVO! ${actor.name} reveló ${actionCount} cartas de acción/comodín: ¡${victim.name} roba ${victimDrawn} y los demás roban 5!`
-          : `⚔️ ¡Comodín Ataque Final! ${actor.name} reveló ${actionCount} carta(s) de acción/comodín: ${victim.name} roba ${victimDrawn}.`,
+          ? `⚔️ ¡ATAQUE FINAL DEFINITIVO! ${actor.name} reveló ${actionCount} cartas de acción/comodín: ¡${victim.name} toma ${victimDrawn} y los demás toman 5!`
+          : `⚔️ ¡Comodín Ataque Final! ${actor.name} reveló ${actionCount} carta(s) de acción/comodín: ${victim.name} toma ${victimDrawn}.`,
         'danger'
       );
       setBanner(
@@ -1057,7 +1057,7 @@ function finalizeCardEffect(
 
       addLog(
         state,
-        `☠️ ¡COMODÍN MUERTE SÚBITA! (${COLOR_LABELS[state.activeColor]}). Todos los jugadores robaron hasta tener ${SUDDEN_DEATH_TARGET} cartas (${totalDrawn} cartas repartidas).`,
+        `☠️ ¡COMODÍN MUERTE SÚBITA! (${COLOR_LABELS[state.activeColor]}). Todos los jugadores tomaron hasta tener ${SUDDEN_DEATH_TARGET} cartas (${totalDrawn} cartas repartidas).`,
         'danger'
       );
       setBanner(
@@ -1423,12 +1423,12 @@ export function drawAction(prevState, playerId) {
 
     addLog(
       state,
-      `💥 ${actor.name} no pudo apilar, robó ${drawnCount} cartas y perdió su turno.`,
+      `💥 ${actor.name} no pudo apilar, tomó ${drawnCount} cartas y perdió su turno.`,
       'danger'
     );
     setBanner(
       state,
-      `¡ROBA ${drawnCount} CARTAS!`,
+      `¡TOMA ${drawnCount} CARTAS!`,
       `${actor.name} recibe la penalización y pierde turno`,
       'danger'
     );
@@ -1467,7 +1467,7 @@ export function drawAction(prevState, playerId) {
     state.preCalledUno[actor.id] = false;
     addLog(
       state,
-      `🃏 ${actor.name} robó ${drawnCount} carta(s) buscando jugada.`,
+      `🃏 ${actor.name} tomó ${drawnCount} carta(s) buscando jugada.`,
       'info'
     );
 
@@ -1508,11 +1508,11 @@ export function drawAction(prevState, playerId) {
 
   if (isPlayable) {
     state.hasDrawnThisTurn = true;
-    addLog(state, `🃏 ${actor.name} robó 1 carta (¡es jugable!).`, 'info');
+    addLog(state, `🃏 ${actor.name} tomó 1 carta (¡es jugable!).`, 'info');
     return state;
   }
 
-  addLog(state, `🃏 ${actor.name} robó 1 carta y pasó su turno.`, 'info');
+  addLog(state, `🃏 ${actor.name} tomó 1 carta y pasó su turno.`, 'info');
   state.hasDrawnThisTurn = false;
   state.currentPlayerIndex = getNextActivePlayerIndex(state, actorIndex, 1);
   state.turnCount++;

@@ -11,7 +11,7 @@ export default function MercySaveModal({ cardCount, onDecision }) {
           Alcanzaste <strong>{cardCount} cartas</strong> (el límite es {MERCY_LIMIT}).
           Aún tienes tu ficha <strong>Cara Mercy (Piedad)</strong> sin usar.
           <br />
-          Si la activas ahora, colocarás todas tus cartas debajo del mazo y robarás 7 cartas nuevas para seguir jugando.
+          Si la activas ahora, colocarás todas tus cartas debajo del mazo y tomarás 7 cartas nuevas para seguir jugando.
         </p>
 
         <div className="winner-actions">

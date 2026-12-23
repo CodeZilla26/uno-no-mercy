@@ -88,7 +88,13 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
       (sum, item) => sum + item.count,
       0
     );
+    const draw2Cards = deck.filter((c) => c.type === CARD_TYPES.DRAW2);
+    const wildDiscardAllCards = deck.filter((c) => c.type === CARD_TYPES.WILD_DISCARD_ALL);
+    expect(draw2Cards.length).toBe(12); // 3 per color
+    expect(wildDiscardAllCards.length).toBe(8);
+    expect(deck.length).toBe(192);
     expect(deck.length).toBe(refTotalWithExp);
+    expect(createNoMercyDeck({ includeExpansion: false }).length).toBe(168);
     expect(createNoMercyDeck({ includeExpansion: false }).length).toBe(refTotalBase);
   });
 

@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BASE_DECK_COUNT,
   CARD_REFERENCE,
   CARD_TYPES,
   COIN_SIDES,
+  EXPANSION_DECK_COUNT,
 } from '../game/constants.js';
 import { sfx } from '../utils/sound.js';
 import UnoCard from './UnoCard.jsx';
@@ -264,7 +266,7 @@ export default function Lobby({
                     <span className="coin-option-icon">🔥</span>
                     <strong>No Mercy</strong>
                   </div>
-                  <small>Duplica tu carta de robo (+4→+8, +10→+20) y apílalo.</small>
+                  <small>Duplica las cartas a tomar (+4→+8, +10→+20) y apílalo.</small>
                 </button>
               </div>
             </div>
@@ -280,7 +282,7 @@ export default function Lobby({
                     onUpdateProfile({ includeExpansion: true });
                   }}
                 >
-                  ✨ Con Expansión (184)
+                  ✨ Con Expansión ({EXPANSION_DECK_COUNT})
                 </button>
                 <button
                   type="button"
@@ -290,7 +292,7 @@ export default function Lobby({
                     onUpdateProfile({ includeExpansion: false });
                   }}
                 >
-                  Solo Base (164)
+                  Solo Base ({BASE_DECK_COUNT})
                 </button>
               </div>
             </div>

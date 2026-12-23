@@ -102,11 +102,11 @@ export const CARD_REFERENCE = [
     name: '+2',
     badge: '+2',
     category: 'action',
-    count: 8,
-    countDetail: '2 por color',
+    count: 12,
+    countDetail: '3 por color',
     colored: true,
     previewCard: { id: 'ref-d2', color: 'red', type: CARD_TYPES.DRAW2, value: null, drawValue: 2 },
-    effect: 'El siguiente jugador roba 2 cartas y pierde turno (acumulable).',
+    effect: 'El siguiente jugador toma 2 cartas y pierde turno (acumulable).',
   },
   {
     name: '+4 (Color)',
@@ -116,7 +116,7 @@ export const CARD_REFERENCE = [
     countDetail: '2 por color',
     colored: true,
     previewCard: { id: 'ref-d4', color: 'blue', type: CARD_TYPES.DRAW4, value: null, drawValue: 4 },
-    effect: 'El siguiente jugador roba 4 cartas y pierde turno (acumulable).',
+    effect: 'El siguiente jugador toma 4 cartas y pierde turno (acumulable).',
   },
   {
     name: 'Salta',
@@ -166,7 +166,7 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-wr4', color: 'wild', type: CARD_TYPES.WILD_REVERSE_DRAW4, value: null, drawValue: 4 },
-    effect: 'Comodín: eliges color, cambia dirección, el siguiente roba 4 y pierde turno (acumulable).',
+    effect: 'Comodín: eliges color, cambia dirección, el siguiente toma 4 y pierde turno (acumulable).',
   },
   {
     name: 'Comodín +6',
@@ -176,7 +176,7 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-w6', color: 'wild', type: CARD_TYPES.WILD_DRAW6, value: null, drawValue: 6 },
-    effect: 'Comodín: eliges color, el siguiente roba 6 y pierde turno (acumulable).',
+    effect: 'Comodín: eliges color, el siguiente toma 6 y pierde turno (acumulable).',
   },
   {
     name: 'Comodín Reversa +8',
@@ -187,7 +187,7 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-wr8', color: 'wild', type: CARD_TYPES.WILD_REVERSE_DRAW8, value: null, drawValue: 8 },
-    effect: 'Comodín: eliges color, cambia la dirección, el siguiente roba 8 y pierde turno (acumulable).',
+    effect: 'Comodín: eliges color, cambia la dirección, el siguiente toma 8 y pierde turno (acumulable).',
   },
   {
     name: 'Comodín +10',
@@ -197,7 +197,7 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-w10', color: 'wild', type: CARD_TYPES.WILD_DRAW10, value: null, drawValue: 10 },
-    effect: 'Comodín: eliges color, el siguiente roba 10 y pierde turno (acumulable).',
+    effect: 'Comodín: eliges color, el siguiente toma 10 y pierde turno (acumulable).',
   },
   {
     name: 'Ruleta de Color',
@@ -214,7 +214,7 @@ export const CARD_REFERENCE = [
     badge: 'W▤',
     category: 'wild',
     expansion: true,
-    count: 4,
+    count: 8,
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-wda', color: 'wild', type: CARD_TYPES.WILD_DISCARD_ALL, value: null, drawValue: 0 },
@@ -229,7 +229,7 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-wfa', color: 'wild', type: CARD_TYPES.WILD_FINAL_ATTACK, value: null, drawValue: 0 },
-    effect: 'Revela tu mano. El siguiente roba 1 carta por cada carta de acción y comodín que tengas; si tienes 7 o más, roba 25 y los demás roban 5 cada uno.',
+    effect: 'Revela tu mano. El siguiente toma 1 carta por cada carta de acción y comodín que tengas; si tienes 7 o más, toma 25 y los demás toman 5 cada uno.',
   },
   {
     name: 'Comodín Muerte Súbita',
@@ -240,9 +240,19 @@ export const CARD_REFERENCE = [
     countDetail: 'Comodín',
     colored: false,
     previewCard: { id: 'ref-wsd', color: 'wild', type: CARD_TYPES.WILD_SUDDEN_DEATH, value: null, drawValue: 0 },
-    effect: 'Todos los jugadores, incluido quien la juega, roban hasta tener 24 cartas en su mano.',
+    effect: 'Todos los jugadores, incluido quien la juega, toman hasta tener 24 cartas en su mano.',
   },
 ];
+
+export const BASE_DECK_COUNT = CARD_REFERENCE.filter((i) => !i.expansion).reduce(
+  (sum, item) => sum + item.count,
+  0
+);
+
+export const EXPANSION_DECK_COUNT = CARD_REFERENCE.reduce(
+  (sum, item) => sum + item.count,
+  0
+);
 
 export function getCardLabel(card) {
   if (!card) return '';

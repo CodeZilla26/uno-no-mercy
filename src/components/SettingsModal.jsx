@@ -45,14 +45,14 @@ export default function SettingsModal({
           </div>
 
           <div className="form-group">
-            <label>Modo de robo normal</label>
+            <label>Modo al tomar cartas</label>
             <div className="segmented-control two-col">
               <button
                 type="button"
                 className={profile.drawMode === 'single' ? 'active' : ''}
                 onClick={() => onUpdateProfile({ drawMode: 'single' })}
               >
-                Robar 1 carta
+                Tomar 1 carta
               </button>
               <button
                 type="button"

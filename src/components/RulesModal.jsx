@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CARD_REFERENCE, MERCY_LIMIT } from '../game/constants.js';
+import {
+  BASE_DECK_COUNT,
+  CARD_REFERENCE,
+  EXPANSION_DECK_COUNT,
+  MERCY_LIMIT,
+} from '../game/constants.js';
 import { sfx } from '../utils/sound.js';
 import UnoCard from './UnoCard.jsx';
 
@@ -85,21 +90,21 @@ export default function RulesModal({
               <h3>1. Fichas (Moneda Mercy / No Mercy — 1 uso por partida)</h3>
               <ul>
                 <li>
-                  <strong>🛡️ Cara Mercy (Piedad — Defensiva):</strong> úsala en tu turno para colocar toda tu mano debajo del mazo de robo y robar 7 cartas nuevas. También puedes activarla al llegar a {MERCY_LIMIT}+ cartas para evitar ser eliminado.
+                  <strong>🛡️ Cara Mercy (Piedad — Defensiva):</strong> úsala en tu turno para colocar toda tu mano debajo del mazo y tomar 7 cartas nuevas. También puedes activarla al llegar a {MERCY_LIMIT}+ cartas para evitar ser eliminado.
                 </li>
                 <li>
-                  <strong>🔥 Cara No Mercy (Sin Piedad — Ofensiva):</strong> actívala al jugar una carta de robo para duplicar su valor (ej. +4 → +8, +8 → +16, +10 → +20). La penalización duplicada se acumula normalmente con otras cartas de robo válidas.
+                  <strong>🔥 Cara No Mercy (Sin Piedad — Ofensiva):</strong> actívala al jugar una carta para tomar (+2, +4, +6, +8, +10) y duplicar su valor (ej. +4 → +8, +8 → +16, +10 → +20). La penalización duplicada se acumula normalmente con otras cartas válidas.
                 </li>
               </ul>
             </section>
 
             <section className="rules-section">
-              <h3>2. Acumulación de robos</h3>
+              <h3>2. Acumulación de cartas a tomar</h3>
               <ul>
                 <li>Se pueden acumular <strong>+2, +4, Comodín Reversa +4, Comodín +6, Comodín Reversa +8 y Comodín +10</strong>.</li>
-                <li>La carta defensiva debe tener un <strong>valor base igual o superior</strong> al de la última carta jugada (si se usó la Ficha No Mercy ×2, el robo se duplica pero el valor base para apilar no cambia: ej. sobre un +10 ×2 puedes apilar otro +10).</li>
+                <li>La carta defensiva debe tener un <strong>valor base igual o superior</strong> al de la última carta jugada (si se usó la Ficha No Mercy ×2, la cantidad a tomar se duplica pero el valor base para apilar no cambia: ej. sobre un +10 ×2 puedes apilar otro +10).</li>
                 <li>No es necesario que coincidan los colores al apilar.</li>
-                <li>Se suma el total acumulado; quien no pueda continuar roba el total y pierde su turno.</li>
+                <li>Se suma el total acumulado; quien no pueda continuar toma el total y pierde su turno.</li>
                 <li><strong>Ruleta de Color, Comodín Ataque Final y Comodín Muerte Súbita</strong> no participan en el apilamiento.</li>
               </ul>
             </section>
@@ -117,7 +122,7 @@ export default function RulesModal({
               <h3>4. Regla de ¡UNO!</h3>
               <ul>
                 <li>Al quedarte con <strong>1 sola carta</strong> debes pulsar el botón <strong>«¡UNO!»</strong>.</li>
-                <li>Si otro jugador te descubre y anuncia UNO antes de que comience el siguiente turno, debes robar <strong>2 cartas</strong>.</li>
+                <li>Si otro jugador te descubre y anuncia UNO antes de que comience el siguiente turno, debes tomar <strong>2 cartas</strong>.</li>
               </ul>
             </section>
           </div>
@@ -136,7 +141,7 @@ export default function RulesModal({
                     setShowExpansion(true);
                   }}
                 >
-                  ✨ Con Expansión (184)
+                  ✨ Con Expansión ({EXPANSION_DECK_COUNT})
                 </button>
                 <button
                   type="button"
@@ -146,7 +151,7 @@ export default function RulesModal({
                     setShowExpansion(false);
                   }}
                 >
-                  Solo Base (164)
+                  Solo Base ({BASE_DECK_COUNT})
                 </button>
               </div>
             </div>
