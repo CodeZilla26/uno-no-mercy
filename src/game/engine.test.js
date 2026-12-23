@@ -314,35 +314,47 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     expect(state.players[0].coin.used).toBe(true);
   });
 
-  it('No Mercy Coin doubles draw card value (+4 -> +8, +10 -> +20) and stacks properly', () => {
+  it('No Mercy Coin doubles draw penalty (+4 -> +8, +10 -> +20) while keeping base value for stacking', () => {
     const draw4Red = createCard({ color: 'red', type: CARD_TYPES.DRAW4 });
-    const wild10 = createCard({ color: 'wild', type: CARD_TYPES.WILD_DRAW10 });
+    const draw4Blue = createCard({ color: 'blue', type: CARD_TYPES.DRAW4 });
+    const wild10A = createCard({ color: 'wild', type: CARD_TYPES.WILD_DRAW10 });
+    const wild10B = createCard({ color: 'wild', type: CARD_TYPES.WILD_DRAW10 });
+    const draw2Green = createCard({ color: 'green', type: CARD_TYPES.DRAW2 });
     const filler = createCard({ color: 'yellow', type: CARD_TYPES.NUMBER, value: 1 });
 
     let state = makeControlledState({
       botCount: 1,
       hands: [
-        [draw4Red, filler],
-        [wild10, filler],
+        [draw4Red, wild10B, filler],
+        [draw4Blue, wild10A, draw2Green, filler],
       ],
       humanCoinSide: COIN_SIDES.NO_MERCY,
       botCoinSides: [COIN_SIDES.NO_MERCY],
     });
 
-    // Human plays +4 with No Mercy Coin -> becomes +8!
+    // Human plays +4 with No Mercy Coin -> adds +8 to pendingDraw, base value stays 4!
     state = playCard(state, 'human', draw4Red.id, { useNoMercyCoin: true });
     expect(state.players[0].coin.used).toBe(true);
     expect(state.pendingDraw).toBe(8);
-    expect(state.lastDrawValue).toBe(8);
+    expect(state.lastDrawValue).toBe(4);
+    // Opponent CAN still stack a regular +4 (base 4 >= 4), cannot stack +2 (2 < 4)
+    expect(canPlayCard(draw4Blue, state)).toBe(true);
+    expect(canPlayCard(draw2Green, state)).toBe(false);
 
-    // Bot stacks Wild +10 with its own No Mercy Coin -> adds +20 (total +28, lastDrawValue 20)!
-    state = playCard(state, 'bot-1', wild10.id, {
+    // Bot stacks Wild +10 with its own No Mercy Coin -> adds +20 (total +28), base value stays 10!
+    state = playCard(state, 'bot-1', wild10A.id, {
       chosenColor: 'blue',
       useNoMercyCoin: true,
     });
     expect(state.players[1].coin.used).toBe(true);
     expect(state.pendingDraw).toBe(28);
-    expect(state.lastDrawValue).toBe(20);
+    expect(state.lastDrawValue).toBe(10);
+
+    // Human CAN stack a regular Wild +10 (base 10 >= 10) on top of Wild +10 x2 -> total +38!
+    expect(canPlayCard(wild10B, state)).toBe(true);
+    state = playCard(state, 'human', wild10B.id, { chosenColor: 'red' });
+    expect(state.pendingDraw).toBe(38);
+    expect(state.lastDrawValue).toBe(10);
   });
 
   it('Color Roulette reveals cards until chosen color (ignoring wilds) and skips victim turn', () => {

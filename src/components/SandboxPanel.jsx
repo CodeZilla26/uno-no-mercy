@@ -2,23 +2,23 @@ import React, { useState } from 'react';
 import { CARD_TYPES, COIN_SIDES, COLORS, COLOR_LABELS } from '../game/constants.js';
 
 const PRESET_CARDS = [
-  { label: '10 Play Again', type: CARD_TYPES.PLAY_AGAIN_10, value: 10, colored: true, exp: true },
-  { label: 'Wild Discard All', type: CARD_TYPES.WILD_DISCARD_ALL, colored: false, exp: true },
-  { label: 'Wild Rev +8', type: CARD_TYPES.WILD_REVERSE_DRAW8, colored: false, exp: true },
-  { label: 'Wild Final Attack', type: CARD_TYPES.WILD_FINAL_ATTACK, colored: false, exp: true },
-  { label: 'Wild Sudden Death', type: CARD_TYPES.WILD_SUDDEN_DEATH, colored: false, exp: true },
+  { label: '10 Juega de Nuevo', type: CARD_TYPES.PLAY_AGAIN_10, value: 10, colored: true, exp: true },
+  { label: 'Comodín Descarta Todo', type: CARD_TYPES.WILD_DISCARD_ALL, colored: false, exp: true },
+  { label: 'Comodín Reversa +8', type: CARD_TYPES.WILD_REVERSE_DRAW8, colored: false, exp: true },
+  { label: 'Comodín Ataque Final', type: CARD_TYPES.WILD_FINAL_ATTACK, colored: false, exp: true },
+  { label: 'Comodín Muerte Súbita', type: CARD_TYPES.WILD_SUDDEN_DEATH, colored: false, exp: true },
   { label: '0 (Pasar manos)', type: CARD_TYPES.NUMBER, value: 0, colored: true },
-  { label: '7 (Swap)', type: CARD_TYPES.NUMBER, value: 7, colored: true },
+  { label: '7 (Cambiar mano)', type: CARD_TYPES.NUMBER, value: 7, colored: true },
   { label: '+2', type: CARD_TYPES.DRAW2, colored: true },
   { label: '+4 Color', type: CARD_TYPES.DRAW4, colored: true },
-  { label: 'Skip', type: CARD_TYPES.SKIP, colored: true },
-  { label: 'Reverse', type: CARD_TYPES.REVERSE, colored: true },
-  { label: 'Discard All', type: CARD_TYPES.DISCARD_ALL, colored: true },
-  { label: 'Skip Everyone', type: CARD_TYPES.SKIP_EVERYONE, colored: true },
-  { label: '+4 Reverse', type: CARD_TYPES.WILD_REVERSE_DRAW4, colored: false },
-  { label: 'Wild +6', type: CARD_TYPES.WILD_DRAW6, colored: false },
-  { label: 'Wild +10', type: CARD_TYPES.WILD_DRAW10, colored: false },
-  { label: 'Color Roulette', type: CARD_TYPES.WILD_COLOR_ROULETTE, colored: false },
+  { label: 'Salta', type: CARD_TYPES.SKIP, colored: true },
+  { label: 'Reversa', type: CARD_TYPES.REVERSE, colored: true },
+  { label: 'Descarta Todo', type: CARD_TYPES.DISCARD_ALL, colored: true },
+  { label: 'Salta a Todos', type: CARD_TYPES.SKIP_EVERYONE, colored: true },
+  { label: 'Comodín Reversa +4', type: CARD_TYPES.WILD_REVERSE_DRAW4, colored: false },
+  { label: 'Comodín +6', type: CARD_TYPES.WILD_DRAW6, colored: false },
+  { label: 'Comodín +10', type: CARD_TYPES.WILD_DRAW10, colored: false },
+  { label: 'Ruleta de Color', type: CARD_TYPES.WILD_COLOR_ROULETTE, colored: false },
 ];
 
 export default function SandboxPanel({

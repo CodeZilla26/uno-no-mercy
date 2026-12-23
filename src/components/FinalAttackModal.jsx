@@ -17,8 +17,8 @@ export default function FinalAttackModal({ attack, onClose }) {
           </span>
           <h2>
             {attack.megaTrigger
-              ? '⚔️ ¡WILD FINAL ATTACK DEFINITIVO!'
-              : '⚔️ Wild Final Attack'}
+              ? '⚔️ ¡ATAQUE FINAL DEFINITIVO!'
+              : '⚔️ Comodín Ataque Final'}
           </h2>
           <p className="modal-subtitle">
             <strong>{attack.attackerName}</strong> reveló su mano:{' '}

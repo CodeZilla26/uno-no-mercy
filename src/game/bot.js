@@ -60,10 +60,7 @@ export function chooseBotMove(state, bot, rng = Math.random) {
   const hasNoMercy =
     bot.coin?.side === COIN_SIDES.NO_MERCY && !bot.coin?.used;
 
-  const normalPlayable = getPlayableCards(bot, state, { useNoMercyCoin: false });
-  const boostedPlayable = hasNoMercy
-    ? getPlayableCards(bot, state, { useNoMercyCoin: true })
-    : [];
+  const normalPlayable = getPlayableCards(bot, state);
 
   const botIndex = state.players.findIndex((p) => p.id === bot.id);
   const nextIdx = getNextActivePlayerIndex(state, botIndex, 1);
@@ -86,12 +83,6 @@ export function chooseBotMove(state, bot, rng = Math.random) {
         chosen.drawValue >= 4 &&
         (nextDangerous || state.pendingDraw >= 6);
       return buildMoveMeta(chosen, bot, { useNoMercyCoin }, rng);
-    }
-
-    // Couldn't defend normally — can No Mercy coin double a draw card to survive?
-    if (boostedPlayable.length > 0) {
-      const sorted = [...boostedPlayable].sort((a, b) => a.drawValue - b.drawValue);
-      return buildMoveMeta(sorted[0], bot, { useNoMercyCoin: true }, rng);
     }
 
     return null;

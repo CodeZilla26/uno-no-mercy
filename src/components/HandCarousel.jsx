@@ -96,11 +96,7 @@ export default function HandCarousel({
       >
         <div className="apk-hand-track">
           {cards.map((card) => {
-            const playable =
-              isMyTurn &&
-              canPlayCardFn(card, activeGame, {
-                useNoMercyCoin: effectiveArmedNoMercy,
-              });
+            const playable = isMyTurn && canPlayCardFn(card, activeGame);
             const isSelected = selectedCardId === card.id;
             const boostLabel =
               effectiveArmedNoMercy && card.drawValue > 0 && playable

@@ -16,7 +16,7 @@ function getCornerText(card) {
     case CARD_TYPES.REVERSE:
       return '⇄';
     case CARD_TYPES.DISCARD_ALL:
-      return 'ALL';
+      return 'TODO';
     case CARD_TYPES.SKIP_EVERYONE:
       return '⊘⊘';
     case CARD_TYPES.WILD_REVERSE_DRAW4:
@@ -30,7 +30,7 @@ function getCornerText(card) {
     case CARD_TYPES.WILD_COLOR_ROULETTE:
       return '◎';
     case CARD_TYPES.WILD_DISCARD_ALL:
-      return 'ALL';
+      return 'TODO';
     case CARD_TYPES.WILD_FINAL_ATTACK:
       return '⚔';
     case CARD_TYPES.WILD_SUDDEN_DEATH:
@@ -47,7 +47,7 @@ function CardCenterArtwork({ card }) {
         <div className="uno-center-number">
           <span>{card.value}</span>
           {card.value === 0 && <small className="uno-micro-tag">PASAR</small>}
-          {card.value === 7 && <small className="uno-micro-tag">SWAP</small>}
+          {card.value === 7 && <small className="uno-micro-tag">CAMBIO</small>}
         </div>
       );
 
@@ -55,7 +55,7 @@ function CardCenterArtwork({ card }) {
       return (
         <div className="uno-center-number">
           <span>10</span>
-          <small className="uno-micro-tag">PLAY AGAIN</small>
+          <small className="uno-micro-tag">OTRA VEZ</small>
         </div>
       );
 
@@ -144,7 +144,7 @@ function CardCenterArtwork({ card }) {
         <div className="uno-center-stack wild-art">
           <div className="wild-quad-ring" />
           <span className="uno-big-label wild-text">+6</span>
-          <small className="uno-micro-tag wild-sub">WILD</small>
+          <small className="uno-micro-tag wild-sub">COMODÍN</small>
         </div>
       );
 
@@ -162,7 +162,7 @@ function CardCenterArtwork({ card }) {
         <div className="uno-center-stack wild-art">
           <div className="wild-quad-ring intense" />
           <span className="uno-big-label wild-text huge">+10</span>
-          <small className="uno-micro-tag wild-sub">NO MERCY</small>
+          <small className="uno-micro-tag wild-sub">SIN PIEDAD</small>
         </div>
       );
 
@@ -170,7 +170,7 @@ function CardCenterArtwork({ card }) {
       return (
         <div className="uno-center-stack wild-art">
           <div className="roulette-wheel-art" />
-          <small className="uno-micro-tag wild-sub">ROULETTE</small>
+          <small className="uno-micro-tag wild-sub">RULETA</small>
         </div>
       );
 
@@ -183,7 +183,7 @@ function CardCenterArtwork({ card }) {
             <rect x="20" y="9" width="22" height="28" rx="4" fill="#ffd028" />
             <rect x="32" y="4" width="22" height="28" rx="4" fill="#2d82ff" />
           </svg>
-          <small className="uno-micro-tag wild-sub">WILD ALL</small>
+          <small className="uno-micro-tag wild-sub">DESC. TODO</small>
         </div>
       );
 
@@ -192,7 +192,7 @@ function CardCenterArtwork({ card }) {
         <div className="uno-center-stack wild-art">
           <div className="wild-quad-ring intense" />
           <span className="uno-big-label wild-text">⚔</span>
-          <small className="uno-micro-tag wild-sub">FINAL ATK</small>
+          <small className="uno-micro-tag wild-sub">ATQ. FINAL</small>
         </div>
       );
 
@@ -201,7 +201,7 @@ function CardCenterArtwork({ card }) {
         <div className="uno-center-stack wild-art">
           <div className="wild-quad-ring intense" />
           <span className="uno-big-label wild-text huge">24</span>
-          <small className="uno-micro-tag wild-sub">SUDDEN</small>
+          <small className="uno-micro-tag wild-sub">M. SÚBITA</small>
         </div>
       );
 
@@ -244,7 +244,7 @@ export default function UnoCard({
         <div className="uno-card-inner">
           <div className="uno-back-oval">
             <span className="uno-back-logo">UNO</span>
-            <span className="uno-back-sub">NO MERCY</span>
+            <span className="uno-back-sub">SIN PIEDAD</span>
           </div>
         </div>
       </div>

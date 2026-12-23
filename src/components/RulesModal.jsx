@@ -94,13 +94,13 @@ export default function RulesModal({
             </section>
 
             <section className="rules-section">
-              <h3>2. Acumulación de robos (Stacking)</h3>
+              <h3>2. Acumulación de robos</h3>
               <ul>
-                <li>Se pueden acumular <strong>+2, +4, +4 Reverse, Wild +6, Wild Reverse +8 y Wild +10</strong>.</li>
-                <li>La carta defensiva debe tener un valor <strong>igual o superior</strong> al último valor jugado (el valor duplicado por Ficha No Mercy cuenta).</li>
+                <li>Se pueden acumular <strong>+2, +4, Comodín Reversa +4, Comodín +6, Comodín Reversa +8 y Comodín +10</strong>.</li>
+                <li>La carta defensiva debe tener un <strong>valor base igual o superior</strong> al de la última carta jugada (si se usó la Ficha No Mercy ×2, el robo se duplica pero el valor base para apilar no cambia: ej. sobre un +10 ×2 puedes apilar otro +10).</li>
                 <li>No es necesario que coincidan los colores al apilar.</li>
                 <li>Se suma el total acumulado; quien no pueda continuar roba el total y pierde su turno.</li>
-                <li><strong>Color Roulette, Wild Final Attack y Wild Sudden Death</strong> no participan en el apilamiento.</li>
+                <li><strong>Ruleta de Color, Comodín Ataque Final y Comodín Muerte Súbita</strong> no participan en el apilamiento.</li>
               </ul>
             </section>
 

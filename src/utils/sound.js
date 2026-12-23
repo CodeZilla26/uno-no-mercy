@@ -125,4 +125,23 @@ export const sfx = {
     });
     vibrate([30, 30, 60]);
   },
+
+  splat() {
+    playTone({ freq: 210, endFreq: 55, duration: 0.16, type: 'sawtooth', gain: 0.15 });
+    playTone({ freq: 140, endFreq: 42, duration: 0.14, type: 'triangle', gain: 0.14, delay: 0.05 });
+    vibrate([25, 20, 35]);
+  },
+
+  freeze() {
+    playTone({ freq: 1480, endFreq: 2100, duration: 0.16, type: 'sine', gain: 0.1 });
+    playTone({ freq: 1960, endFreq: 2637, duration: 0.22, type: 'triangle', gain: 0.09, delay: 0.07 });
+    playTone({ freq: 1320, endFreq: 1760, duration: 0.18, type: 'sine', gain: 0.08, delay: 0.14 });
+    vibrate(25);
+  },
+
+  zap() {
+    playTone({ freq: 980, endFreq: 180, duration: 0.14, type: 'sawtooth', gain: 0.14 });
+    playTone({ freq: 720, endFreq: 120, duration: 0.12, type: 'square', gain: 0.1, delay: 0.06 });
+    vibrate([40, 20, 40]);
+  },
 };

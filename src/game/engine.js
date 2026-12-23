@@ -77,9 +77,10 @@ export function getNextActivePlayerIndex(state, fromIndex = state.currentPlayerI
 
 /**
  * Checks whether a card can legally be played given the current table state.
- * When `useNoMercyCoin` is true, draw cards have double their base drawValue for stacking.
+ * Stacking compares base card values (`card.drawValue >= state.lastDrawValue`),
+ * even when the previous draw card's penalty was doubled by a No Mercy coin.
  */
-export function canPlayCard(card, state, { useNoMercyCoin = false } = {}) {
+export function canPlayCard(card, state) {
   if (!card) return false;
   const topCard = getTopDiscard(state);
   if (!topCard) return true;
@@ -87,9 +88,7 @@ export function canPlayCard(card, state, { useNoMercyCoin = false } = {}) {
   // Rule: Stacking draw penalties (+2, +4, +4 Reverse, Wild +6, Wild Reverse +8, Wild +10).
   // Non-draw wilds (Color Roulette, Wild Discard All, Wild Final Attack, Wild Sudden Death) NEVER stack.
   if (state.pendingDraw > 0) {
-    if (card.drawValue <= 0) return false;
-    const effectiveValue = useNoMercyCoin ? card.drawValue * 2 : card.drawValue;
-    return effectiveValue >= state.lastDrawValue;
+    return card.drawValue > 0 && card.drawValue >= state.lastDrawValue;
   }
 
   // Normal turn playability
@@ -105,15 +104,9 @@ export function canPlayCard(card, state, { useNoMercyCoin = false } = {}) {
   return false;
 }
 
-export function getPlayableCards(player, state, { useNoMercyCoin = false } = {}) {
+export function getPlayableCards(player, state) {
   if (!player || player.eliminated) return [];
-  const allowNoMercy =
-    useNoMercyCoin &&
-    player.coin?.side === COIN_SIDES.NO_MERCY &&
-    !player.coin?.used;
-  return player.hand.filter((card) =>
-    canPlayCard(card, state, { useNoMercyCoin: allowNoMercy })
-  );
+  return player.hand.filter((card) => canPlayCard(card, state));
 }
 
 function ensureDrawPile(state) {
@@ -680,10 +673,10 @@ function finalizeCardEffect(
       state.activeColor = card.color;
       addLog(
         state,
-        `🔁 ¡10 – Play Again! ${actor.name} vuelve a jugar inmediatamente.`,
+        `🔁 ¡10 – Juega de Nuevo! ${actor.name} vuelve a jugar inmediatamente.`,
         'special'
       );
-      setBanner(state, '¡10 – PLAY AGAIN!', `${actor.name} juega de nuevo`, 'special');
+      setBanner(state, '¡10 – JUEGA DE NUEVO!', `${actor.name} juega de nuevo`, 'special');
       evaluateUnoAfterPlay(state, actor);
       state.currentPlayerIndex = actorIndex;
       state.turnCount++;
@@ -708,10 +701,10 @@ function finalizeCardEffect(
       if (activeCount === 2) {
         addLog(
           state,
-          `⇄ ${actor.name} jugó Reverse (en 2 jugadores actúa como Skip y vuelve a jugar).`,
+          `⇄ ${actor.name} jugó Reversa (en 2 jugadores actúa como Salta y vuelve a jugar).`,
           'action'
         );
-        setBanner(state, '¡REVERSE!', `${actor.name} vuelve a jugar`, 'action');
+        setBanner(state, '¡REVERSA!', `${actor.name} vuelve a jugar`, 'action');
         evaluateUnoAfterPlay(state, actor);
         state.currentPlayerIndex = actorIndex;
       } else {
@@ -738,12 +731,12 @@ function finalizeCardEffect(
       const totalDropped = sameColorCards.length + 1;
       addLog(
         state,
-        `🔥 ¡Discard All! ${actor.name} eliminó ${totalDropped} cartas ${COLOR_LABELS[card.color]} de su mano.`,
+        `🔥 ¡Descarta Todo! ${actor.name} eliminó ${totalDropped} cartas ${COLOR_LABELS[card.color]} de su mano.`,
         'special'
       );
       setBanner(
         state,
-        `¡DISCARD ALL! (-${totalDropped})`,
+        `¡DESCARTA TODO! (-${totalDropped})`,
         `${actor.name} descartó todo su ${COLOR_LABELS[card.color]}`,
         'special'
       );
@@ -759,10 +752,10 @@ function finalizeCardEffect(
       state.activeColor = card.color;
       addLog(
         state,
-        `⚡ ¡Skip Everyone! ${actor.name} salta a todos y vuelve a jugar.`,
+        `⚡ ¡Salta a Todos! ${actor.name} salta a todos y vuelve a jugar.`,
         'special'
       );
-      setBanner(state, '¡SKIP EVERYONE!', `${actor.name} juega de nuevo`, 'special');
+      setBanner(state, '¡SALTA A TODOS!', `${actor.name} juega de nuevo`, 'special');
       evaluateUnoAfterPlay(state, actor);
       state.currentPlayerIndex = actorIndex;
       state.turnCount++;
@@ -772,17 +765,17 @@ function finalizeCardEffect(
     case CARD_TYPES.DRAW2: {
       state.activeColor = card.color;
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `💣 ${actor.name} lanzó +2${noMercyTag} (valor +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
+        `💣 ${actor.name} lanzó +2${noMercyTag} (efecto +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
         'danger'
       );
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
-        `${state.players[nextIdx].name} debe apilar ≥+${effectiveDraw} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -794,17 +787,17 @@ function finalizeCardEffect(
     case CARD_TYPES.DRAW4: {
       state.activeColor = card.color;
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `💣 ${actor.name} lanzó +4 ${COLOR_LABELS[card.color]}${noMercyTag} (valor +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
+        `💣 ${actor.name} lanzó +4 ${COLOR_LABELS[card.color]}${noMercyTag} (efecto +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
         'danger'
       );
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
-        `${state.players[nextIdx].name} debe apilar ≥+${effectiveDraw} o robar`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -817,17 +810,17 @@ function finalizeCardEffect(
       state.activeColor = chosenColor || 'red';
       state.direction *= -1;
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `🌪️ ${actor.name} jugó +4 Reverse${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
+        `🌪️ ${actor.name} jugó Comodín Reversa +4${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
         'danger'
       );
       setBanner(
         state,
-        `¡+4 REVERSE${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `Color: ${COLOR_LABELS[state.activeColor]} · Mín apilar: +${effectiveDraw}`,
+        `¡REVERSA +4${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
+        `Color: ${COLOR_LABELS[state.activeColor]} · Mín apilar: +${card.drawValue}`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -839,17 +832,17 @@ function finalizeCardEffect(
     case CARD_TYPES.WILD_DRAW6: {
       state.activeColor = chosenColor || 'red';
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `💥 ${actor.name} jugó Wild +6${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}.`,
+        `💥 ${actor.name} jugó Comodín +6${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}.`,
         'danger'
       );
       setBanner(
         state,
-        `¡WILD +6${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `${state.players[nextIdx].name} debe apilar ≥+${effectiveDraw} o robar`,
+        `¡COMODÍN +6${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -862,17 +855,17 @@ function finalizeCardEffect(
       state.activeColor = chosenColor || 'red';
       state.direction *= -1;
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `🌋 ${actor.name} lanzó Wild Reverse +8${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
+        `🌋 ${actor.name} lanzó Comodín Reversa +8${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
         'danger'
       );
       setBanner(
         state,
-        `¡WILD REVERSE +8${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `Color: ${COLOR_LABELS[state.activeColor]} · Mín apilar: +${effectiveDraw}`,
+        `¡REVERSA +8${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
+        `Color: ${COLOR_LABELS[state.activeColor]} · Mín apilar: +${card.drawValue}`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -884,17 +877,17 @@ function finalizeCardEffect(
     case CARD_TYPES.WILD_DRAW10: {
       state.activeColor = chosenColor || 'red';
       state.pendingDraw += effectiveDraw;
-      state.lastDrawValue = effectiveDraw;
+      state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       addLog(
         state,
-        `☄️ ${actor.name} desató WILD +10${noMercyTag} (${COLOR_LABELS[state.activeColor]}). ¡Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}!`,
+        `☄️ ${actor.name} desató COMODÍN +10${noMercyTag} (${COLOR_LABELS[state.activeColor]}). ¡Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}!`,
         'danger'
       );
       setBanner(
         state,
-        `¡WILD +10${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
-        `${state.players[nextIdx].name} debe apilar ≥+${effectiveDraw} o robar`,
+        `¡COMODÍN +10${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
+        `${state.players[nextIdx].name} debe apilar ≥+${card.drawValue} o robar`,
         'danger'
       );
       evaluateUnoAfterPlay(state, actor);
@@ -916,12 +909,12 @@ function finalizeCardEffect(
       };
       addLog(
         state,
-        `🎡 ¡Color Roulette! ${actor.name} obliga a ${victim.name} a elegir un color y revelar cartas hasta encontrarlo.`,
+        `🎡 ¡Ruleta de Color! ${actor.name} obliga a ${victim.name} a elegir un color y revelar cartas hasta encontrarlo.`,
         'special'
       );
       setBanner(
         state,
-        '¡COLOR ROULETTE!',
+        '¡RULETA DE COLOR!',
         `${victim.name} debe elegir un color y tentar a la suerte`,
         'special'
       );
@@ -943,12 +936,12 @@ function finalizeCardEffect(
       state.activeColor = continueColor;
       addLog(
         state,
-        `🌈 ¡Wild Discard All! ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[targetDiscardColor]} y eligió continuar con ${COLOR_LABELS[continueColor]}.`,
+        `🌈 ¡Comodín Descarta Todo! ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[targetDiscardColor]} y eligió continuar con ${COLOR_LABELS[continueColor]}.`,
         'special'
       );
       setBanner(
         state,
-        `¡WILD DISCARD ALL! (-${matching.length})`,
+        `¡DESCARTA TODO! (-${matching.length})`,
         `Descartó ${COLOR_LABELS[targetDiscardColor]} · Sigue ${COLOR_LABELS[continueColor]}`,
         'special'
       );
@@ -1021,13 +1014,13 @@ function finalizeCardEffect(
       addLog(
         state,
         megaTrigger
-          ? `⚔️ ¡WILD FINAL ATTACK DEFINITIVO! ${actor.name} reveló ${actionCount} cartas de acción/comodín: ¡${victim.name} roba ${victimDrawn} y los demás roban 5!`
-          : `⚔️ ¡Wild Final Attack! ${actor.name} reveló ${actionCount} carta(s) de acción/comodín: ${victim.name} roba ${victimDrawn}.`,
+          ? `⚔️ ¡ATAQUE FINAL DEFINITIVO! ${actor.name} reveló ${actionCount} cartas de acción/comodín: ¡${victim.name} roba ${victimDrawn} y los demás roban 5!`
+          : `⚔️ ¡Comodín Ataque Final! ${actor.name} reveló ${actionCount} carta(s) de acción/comodín: ${victim.name} roba ${victimDrawn}.`,
         'danger'
       );
       setBanner(
         state,
-        megaTrigger ? '⚔️ ¡FINAL ATTACK MASIVO (+25 / +5)!' : `⚔️ ¡FINAL ATTACK (+${victimDrawn})!`,
+        megaTrigger ? '⚔️ ¡ATAQUE FINAL MASIVO (+25 / +5)!' : `⚔️ ¡ATAQUE FINAL (+${victimDrawn})!`,
         `${actor.name} reveló ${actionCount} acciones/comodines · Color: ${COLOR_LABELS[state.activeColor]}`,
         'danger'
       );
@@ -1064,12 +1057,12 @@ function finalizeCardEffect(
 
       addLog(
         state,
-        `☠️ ¡WILD SUDDEN DEATH! (${COLOR_LABELS[state.activeColor]}). Todos los jugadores robaron hasta tener ${SUDDEN_DEATH_TARGET} cartas (${totalDrawn} cartas repartidas).`,
+        `☠️ ¡COMODÍN MUERTE SÚBITA! (${COLOR_LABELS[state.activeColor]}). Todos los jugadores robaron hasta tener ${SUDDEN_DEATH_TARGET} cartas (${totalDrawn} cartas repartidas).`,
         'danger'
       );
       setBanner(
         state,
-        `☠️ ¡SUDDEN DEATH (${SUDDEN_DEATH_TARGET} CARTAS)!`,
+        `☠️ ¡MUERTE SÚBITA (${SUDDEN_DEATH_TARGET} CARTAS)!`,
         `Todos al borde de la eliminación · Color: ${COLOR_LABELS[state.activeColor]}`,
         'danger'
       );
@@ -1116,7 +1109,7 @@ export function playCard(prevState, playerId, cardId, options = null) {
     currentPlayer.coin?.side === COIN_SIDES.NO_MERCY &&
     !currentPlayer.coin?.used;
 
-  if (!canPlayCard(card, prevState, { useNoMercyCoin: canUseNoMercy })) {
+  if (!canPlayCard(card, prevState)) {
     return prevState;
   }
 
@@ -1200,7 +1193,7 @@ function applyWildDiscardStep(state, actorIndex, discardColor) {
 
   addLog(
     state,
-    `🌈 ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[discardColor]} con Wild Discard All.`,
+    `🌈 ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[discardColor]} con Comodín Descarta Todo.`,
     'special'
   );
 
@@ -1257,7 +1250,7 @@ export function resolveWildContinueColor(prevState, continueColor) {
   );
   setBanner(
     state,
-    `¡WILD DISCARD ALL! (-${discardedCount})`,
+    `¡DESCARTA TODO! (-${discardedCount})`,
     `Descartó ${COLOR_LABELS[discardedColor]} · Sigue ${COLOR_LABELS[continueColor]}`,
     'special'
   );
@@ -1369,12 +1362,12 @@ export function resolveColorRoulette(prevState, chosenColor) {
 
   addLog(
     state,
-    `🎡 ${victim.name} eligió ${COLOR_LABELS[chosenColor]} en Color Roulette, reveló ${revealedCards.length} carta(s) y pierde su turno.`,
+    `🎡 ${victim.name} eligió ${COLOR_LABELS[chosenColor]} en Ruleta de Color, reveló ${revealedCards.length} carta(s) y pierde su turno.`,
     'special'
   );
   setBanner(
     state,
-    `COLOR ROULETTE: +${revealedCards.length}`,
+    `RULETA DE COLOR: +${revealedCards.length}`,
     `${victim.name} eligió ${COLOR_LABELS[chosenColor]} y pierde el turno`,
     'special'
   );

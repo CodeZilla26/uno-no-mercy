@@ -289,3 +289,23 @@ export async function forfeitAbandonedPlayer(roomCode, playerId) {
     applyPlayerAbandonment(state, playerId)
   );
 }
+
+/**
+ * Broadcasts a live screen interaction (tomato splat, freeze, fire, etc.)
+ * to `/rooms/{roomCode}/interaction` so all other players see it on their screens.
+ */
+export async function sendRoomInteraction(roomCode, { type, fromUid, fromName, fromAvatar }) {
+  if (!roomCode || !type || !fromUid) return;
+  const payload = {
+    id: `ix_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type,
+    fromUid,
+    fromName,
+    fromAvatar: fromAvatar || '🔥',
+    createdAt: Date.now(),
+  };
+  await update(ref(db, `rooms/${roomCode}`), {
+    interaction: payload,
+  });
+  return payload;
+}

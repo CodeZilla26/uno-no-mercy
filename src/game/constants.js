@@ -58,7 +58,7 @@ export function isActionOrWildCard(card) {
 
 export const CARD_REFERENCE = [
   {
-    name: 'Número 0',
+    name: 'Número 0 (Pasar Manos)',
     badge: '0',
     category: 'number',
     count: 8,
@@ -78,7 +78,7 @@ export const CARD_REFERENCE = [
     effect: 'Cartas numéricas sin efecto adicional.',
   },
   {
-    name: 'Número 7',
+    name: 'Número 7 (Cambiar Mano)',
     badge: '7',
     category: 'number',
     count: 8,
@@ -88,7 +88,7 @@ export const CARD_REFERENCE = [
     effect: 'Intercambia toda tu mano con el jugador que elijas.',
   },
   {
-    name: '10 – Play Again',
+    name: '10 – Juega de Nuevo',
     badge: '10↻',
     category: 'action',
     expansion: true,
@@ -119,7 +119,7 @@ export const CARD_REFERENCE = [
     effect: 'El siguiente jugador roba 4 cartas y pierde turno (acumulable).',
   },
   {
-    name: 'Skip',
+    name: 'Salta',
     badge: '⊘',
     category: 'action',
     count: 12,
@@ -129,17 +129,17 @@ export const CARD_REFERENCE = [
     effect: 'Salta el turno del siguiente jugador.',
   },
   {
-    name: 'Reverse',
+    name: 'Reversa',
     badge: '⇄',
     category: 'action',
     count: 12,
     countDetail: '3 por color',
     colored: true,
     previewCard: { id: 'ref-rev', color: 'yellow', type: CARD_TYPES.REVERSE, value: null, drawValue: 0 },
-    effect: 'Cambia la dirección del juego (con 2 jugadores actúa como Skip).',
+    effect: 'Cambia la dirección del juego (con 2 jugadores actúa como Salta).',
   },
   {
-    name: 'Discard All',
+    name: 'Descarta Todo',
     badge: '▤',
     category: 'action',
     count: 12,
@@ -149,7 +149,7 @@ export const CARD_REFERENCE = [
     effect: 'Descarta todas las cartas de tu mano del mismo color.',
   },
   {
-    name: 'Skip Everyone',
+    name: 'Salta a Todos',
     badge: '⊘⊘',
     category: 'action',
     count: 8,
@@ -159,7 +159,7 @@ export const CARD_REFERENCE = [
     effect: 'Salta a todos los demás: vuelves a jugar inmediatamente.',
   },
   {
-    name: '+4 Reverse',
+    name: 'Comodín Reversa +4',
     badge: '⇄+4',
     category: 'wild',
     count: 8,
@@ -169,7 +169,7 @@ export const CARD_REFERENCE = [
     effect: 'Comodín: eliges color, cambia dirección, el siguiente roba 4 y pierde turno (acumulable).',
   },
   {
-    name: 'Wild +6',
+    name: 'Comodín +6',
     badge: '+6',
     category: 'wild',
     count: 4,
@@ -179,7 +179,7 @@ export const CARD_REFERENCE = [
     effect: 'Comodín: eliges color, el siguiente roba 6 y pierde turno (acumulable).',
   },
   {
-    name: 'Wild Reverse Draw 8',
+    name: 'Comodín Reversa +8',
     badge: '⇄+8',
     category: 'wild',
     expansion: true,
@@ -190,7 +190,7 @@ export const CARD_REFERENCE = [
     effect: 'Comodín: eliges color, cambia la dirección, el siguiente roba 8 y pierde turno (acumulable).',
   },
   {
-    name: 'Wild +10',
+    name: 'Comodín +10',
     badge: '+10',
     category: 'wild',
     count: 4,
@@ -200,7 +200,7 @@ export const CARD_REFERENCE = [
     effect: 'Comodín: eliges color, el siguiente roba 10 y pierde turno (acumulable).',
   },
   {
-    name: 'Color Roulette',
+    name: 'Ruleta de Color',
     badge: '◎',
     category: 'wild',
     count: 8,
@@ -210,7 +210,7 @@ export const CARD_REFERENCE = [
     effect: 'El siguiente elige color, revela cartas hasta encontrarlo, se las queda y pierde turno (NO acumulable).',
   },
   {
-    name: 'Wild Discard All',
+    name: 'Comodín Descarta Todo',
     badge: 'W▤',
     category: 'wild',
     expansion: true,
@@ -221,7 +221,7 @@ export const CARD_REFERENCE = [
     effect: 'Eliges un color para descartar todas las cartas de ese color de tu mano y luego seleccionas el color que continuará.',
   },
   {
-    name: 'Wild Final Attack',
+    name: 'Comodín Ataque Final',
     badge: '⚔',
     category: 'wild',
     expansion: true,
@@ -232,7 +232,7 @@ export const CARD_REFERENCE = [
     effect: 'Revela tu mano. El siguiente roba 1 carta por cada carta de acción y comodín que tengas; si tienes 7 o más, roba 25 y los demás roban 5 cada uno.',
   },
   {
-    name: 'Wild Sudden Death',
+    name: 'Comodín Muerte Súbita',
     badge: '☠24',
     category: 'wild',
     expansion: true,
@@ -250,35 +250,35 @@ export function getCardLabel(card) {
     case CARD_TYPES.NUMBER:
       return `${card.value} ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.PLAY_AGAIN_10:
-      return `10 Play Again ${COLOR_LABELS[card.color]}`;
+      return `10 Juega de Nuevo ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.DRAW2:
       return `+2 ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.DRAW4:
       return `+4 ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.SKIP:
-      return `Skip ${COLOR_LABELS[card.color]}`;
+      return `Salta ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.REVERSE:
-      return `Reverse ${COLOR_LABELS[card.color]}`;
+      return `Reversa ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.DISCARD_ALL:
-      return `Discard All ${COLOR_LABELS[card.color]}`;
+      return `Descarta Todo ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.SKIP_EVERYONE:
-      return `Skip Everyone ${COLOR_LABELS[card.color]}`;
+      return `Salta a Todos ${COLOR_LABELS[card.color]}`;
     case CARD_TYPES.WILD_REVERSE_DRAW4:
-      return '+4 Reverse';
+      return 'Comodín Reversa +4';
     case CARD_TYPES.WILD_DRAW6:
-      return 'Wild +6';
+      return 'Comodín +6';
     case CARD_TYPES.WILD_REVERSE_DRAW8:
-      return 'Wild Reverse +8';
+      return 'Comodín Reversa +8';
     case CARD_TYPES.WILD_DRAW10:
-      return 'Wild +10';
+      return 'Comodín +10';
     case CARD_TYPES.WILD_COLOR_ROULETTE:
-      return 'Color Roulette';
+      return 'Ruleta de Color';
     case CARD_TYPES.WILD_DISCARD_ALL:
-      return 'Wild Discard All';
+      return 'Comodín Descarta Todo';
     case CARD_TYPES.WILD_FINAL_ATTACK:
-      return 'Wild Final Attack';
+      return 'Comodín Ataque Final';
     case CARD_TYPES.WILD_SUDDEN_DEATH:
-      return 'Wild Sudden Death';
+      return 'Comodín Muerte Súbita';
     default:
       return card.type;
   }

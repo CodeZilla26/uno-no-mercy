@@ -15,7 +15,7 @@ export default function RouletteModal({ roulette, onClose }) {
           <span className={`color-pill pill-${roulette.chosenColor}`}>
             Color elegido: {COLOR_LABELS[roulette.chosenColor]}
           </span>
-          <h2>🎡 Resultado de Color Roulette</h2>
+          <h2>🎡 Resultado de Ruleta de Color</h2>
           <p className="modal-subtitle">
             <strong>{roulette.victimName}</strong> reveló{' '}
             <strong>{roulette.revealedCards.length}</strong>{' '}
