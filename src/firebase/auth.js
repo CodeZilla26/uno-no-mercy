@@ -24,8 +24,17 @@ export const AVATAR_OPTIONS = [
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,16}$/;
 const INTERNAL_EMAIL_DOMAIN = 'unonomercy.app';
 
+// Tracks an active registration so onAuthStateChanged never races ahead and writes a fallback "Jugador"
+let activeRegistrationPromise = null;
+
 export function normalizeUsername(raw) {
   return String(raw || '').trim().toLowerCase();
+}
+
+export function extractUsernameFromEmail(email) {
+  if (!email || typeof email !== 'string') return '';
+  const [localPart] = email.split('@');
+  return localPart ? localPart.trim() : '';
 }
 
 export function validateUsername(raw) {
@@ -86,6 +95,11 @@ export async function registerPlayer({ username, password, avatar = '🔥' }) {
   const usernameLower = normalizeUsername(displayName);
   const internalEmail = usernameToInternalEmail(usernameLower);
 
+  let resolveGate;
+  activeRegistrationPromise = new Promise((resolve) => {
+    resolveGate = resolve;
+  });
+
   try {
     const cred = await createUserWithEmailAndPassword(auth, internalEmail, password);
     const { user } = cred;
@@ -109,15 +123,19 @@ export async function registerPlayer({ username, password, avatar = '🔥' }) {
       set(ref(db, `usernames/${usernameLower}`), user.uid),
     ]);
 
-    return {
+    const result = {
       uid: user.uid,
       username: displayName,
       usernameLower,
       avatar,
       stats: { gamesPlayed: 0, wins: 0 },
     };
+    return result;
   } catch (err) {
     throw new Error(mapAuthError(err));
+  } finally {
+    resolveGate();
+    activeRegistrationPromise = null;
   }
 }
 
@@ -131,11 +149,16 @@ export async function loginPlayer({ username, password }) {
   const pErr = validatePassword(password);
   if (pErr) throw new Error(pErr);
 
-  const internalEmail = usernameToInternalEmail(username);
+  const displayName = username.trim();
+  const internalEmail = usernameToInternalEmail(displayName);
 
   try {
     const cred = await signInWithEmailAndPassword(auth, internalEmail, password);
-    const profile = await fetchUserProfile(cred.user.uid, cred.user.displayName);
+    const profile = await fetchUserProfile(
+      cred.user.uid,
+      cred.user.displayName || displayName,
+      cred.user.email || internalEmail
+    );
     return profile;
   } catch (err) {
     throw new Error(mapAuthError(err));
@@ -147,16 +170,47 @@ export async function logoutPlayer() {
 }
 
 /**
- * Loads (or lazily initializes) the cloud user profile in `/users/{uid}`.
+ * Loads (or lazily initializes / auto-repairs) the cloud user profile in `/users/{uid}`.
+ * Waits for any in-flight registration so it never writes a premature "Jugador" placeholder.
  */
-export async function fetchUserProfile(uid, fallbackName = 'Jugador') {
+export async function fetchUserProfile(uid, fallbackName = '', email = '') {
+  if (activeRegistrationPromise) {
+    await activeRegistrationPromise;
+  }
+
+  const emailName = extractUsernameFromEmail(email);
+  const resolvedFallback =
+    (fallbackName && fallbackName.trim()) ||
+    emailName ||
+    'Jugador';
+
   const snap = await get(ref(db, `users/${uid}`));
   if (snap.exists()) {
     const data = snap.val();
+    let username = data.username || resolvedFallback;
+
+    // Auto-repair accounts that previously got saved as "Jugador" due to the registration race
+    const isCorruptedDefault =
+      normalizeUsername(username) === 'jugador' &&
+      normalizeUsername(resolvedFallback) !== 'jugador' &&
+      resolvedFallback.length >= 3;
+
+    if (isCorruptedDefault) {
+      username = resolvedFallback;
+      const repairedLower = normalizeUsername(username);
+      await Promise.all([
+        update(ref(db, `users/${uid}`), {
+          username,
+          usernameLower: repairedLower,
+        }),
+        set(ref(db, `usernames/${repairedLower}`), uid),
+      ]).catch(() => {});
+    }
+
     return {
       uid,
-      username: data.username || fallbackName,
-      usernameLower: data.usernameLower || normalizeUsername(fallbackName),
+      username,
+      usernameLower: normalizeUsername(username),
       avatar: data.avatar || '🔥',
       stats: {
         gamesPlayed: data.stats?.gamesPlayed || 0,
@@ -165,11 +219,10 @@ export async function fetchUserProfile(uid, fallbackName = 'Jugador') {
     };
   }
 
-  const displayName = fallbackName || 'Jugador';
   const fresh = {
     uid,
-    username: displayName,
-    usernameLower: normalizeUsername(displayName),
+    username: resolvedFallback,
+    usernameLower: normalizeUsername(resolvedFallback),
     avatar: '🔥',
     createdAt: serverTimestamp(),
     stats: { gamesPlayed: 0, wins: 0 },
@@ -177,7 +230,7 @@ export async function fetchUserProfile(uid, fallbackName = 'Jugador') {
   await set(ref(db, `users/${uid}`), fresh);
   return {
     uid,
-    username: displayName,
+    username: resolvedFallback,
     usernameLower: fresh.usernameLower,
     avatar: '🔥',
     stats: { gamesPlayed: 0, wins: 0 },

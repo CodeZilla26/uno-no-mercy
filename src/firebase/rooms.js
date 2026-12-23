@@ -202,9 +202,15 @@ export function subscribeToRoom(code, myUid, callback) {
     const membersList = Object.values(raw.members || {}).sort(
       (a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)
     );
+    const chatMessages = Object.values(raw.chat || {})
+      .filter((m) => m && m.text)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+      .slice(-60);
+
     callback({
       ...raw,
       membersList,
+      chatMessages,
       gameState: raw.gameState ? hydrateGameState(raw.gameState) : null,
     });
   });

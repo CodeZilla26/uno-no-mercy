@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  extractUsernameFromEmail,
   fetchUserProfile,
   incrementCloudStats,
   logoutPlayer,
@@ -99,14 +100,21 @@ export function useOnlineSession({
         return;
       }
       try {
-        const cloudProfile = await fetchUserProfile(fbUser.uid, fbUser.displayName);
+        const cloudProfile = await fetchUserProfile(
+          fbUser.uid,
+          fbUser.displayName,
+          fbUser.email
+        );
         if (!active) return;
         setOnlineUser(cloudProfile);
       } catch {
         if (!active) return;
         setOnlineUser({
           uid: fbUser.uid,
-          username: fbUser.displayName || 'Jugador',
+          username:
+            fbUser.displayName ||
+            extractUsernameFromEmail(fbUser.email) ||
+            'Jugador',
           avatar: '🔥',
           stats: { gamesPlayed: 0, wins: 0 },
         });

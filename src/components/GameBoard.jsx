@@ -71,6 +71,8 @@ export default function GameBoard({
   roomCode,
   roomInteraction,
   onSendInteraction,
+  unreadChatCount = 0,
+  onOpenChat,
   profile,
   onUpdateProfile,
   onResetStats,
@@ -409,6 +411,26 @@ export default function GameBoard({
         </div>
 
         <div className="hud-right-group">
+          {isOnlineMatch && onOpenChat && (
+            <button
+              type="button"
+              className="hud-circle-btn hud-chat-btn"
+              onClick={() => {
+                sfx.select();
+                setShowInteractionPicker(false);
+                onOpenChat();
+              }}
+              aria-label="Abrir chat de la sala"
+              title="Chat de la sala"
+            >
+              💬
+              {unreadChatCount > 0 && (
+                <span className="chat-unread-badge">
+                  {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                </span>
+              )}
+            </button>
+          )}
           {isOnlineMatch && (
             <button
               type="button"

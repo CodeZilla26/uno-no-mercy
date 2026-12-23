@@ -144,4 +144,9 @@ export const sfx = {
     playTone({ freq: 720, endFreq: 120, duration: 0.12, type: 'square', gain: 0.1, delay: 0.06 });
     vibrate([40, 20, 40]);
   },
+
+  chatPing() {
+    playTone({ freq: 680, endFreq: 920, duration: 0.08, type: 'sine', gain: 0.08 });
+    vibrate(10);
+  },
 };

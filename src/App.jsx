@@ -6,6 +6,7 @@ import {
 } from './game/engine.js';
 import {
   commitOnlineGameAction,
+  sendRoomChatMessage,
   sendRoomInteraction,
 } from './firebase/onlineGame.js';
 import { useOnlineSession } from './hooks/useOnlineSession.js';
@@ -14,12 +15,13 @@ import {
   resetStatsInProfile,
   saveProfile,
 } from './utils/storage.js';
-import { setAudioPreferences } from './utils/sound.js';
+import { setAudioPreferences, sfx } from './utils/sound.js';
 import Lobby from './components/Lobby.jsx';
 import GameBoard from './components/GameBoard.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import OnlineHubModal from './components/OnlineHubModal.jsx';
 import RoomLobbyModal from './components/RoomLobbyModal.jsx';
+import RoomChatModal from './components/RoomChatModal.jsx';
 import InviteToast from './components/InviteToast.jsx';
 
 export default function App() {
@@ -27,8 +29,13 @@ export default function App() {
   const [localConfig, setLocalConfig] = useState(null);
   const [localGame, setLocalGame] = useState(null);
   const [localMatchKey, setLocalMatchKey] = useState(0);
+  const [showRoomChat, setShowRoomChat] = useState(false);
+  const [seenChatCount, setSeenChatCount] = useState(0);
+  const [chatPreviewMsg, setChatPreviewMsg] = useState(null);
 
   const recordedMatchKeyRef = useRef(null);
+  const lastNotifiedChatIdRef = useRef(null);
+  const chatPreviewTimerRef = useRef(null);
 
   const updateProfile = useCallback((patch) => {
     setProfile((prev) => {
@@ -137,6 +144,80 @@ export default function App() {
     [online.isOnlineMatch, onlineRoomCode, online.onlineUser]
   );
 
+  const roomChatMessages = online.activeRoom?.chatMessages || [];
+  const latestChatMsg = roomChatMessages[roomChatMessages.length - 1] || null;
+  const unreadChatCount =
+    showRoomChat || !onlineRoomCode
+      ? 0
+      : Math.max(0, roomChatMessages.length - seenChatCount);
+
+  const handleOpenRoomChat = useCallback(() => {
+    setChatPreviewMsg(null);
+    setSeenChatCount(roomChatMessages.length);
+    setShowRoomChat(true);
+  }, [roomChatMessages.length]);
+
+  const handleCloseRoomChat = useCallback(() => {
+    setSeenChatCount(roomChatMessages.length);
+    setShowRoomChat(false);
+  }, [roomChatMessages.length]);
+
+  const handleSendRoomChat = useCallback(
+    async (text) => {
+      if (!onlineRoomCode || !online.onlineUser) return;
+      await sendRoomChatMessage(onlineRoomCode, {
+        fromUid: online.onlineUser.uid,
+        fromName: `@${online.onlineUser.username}`,
+        fromAvatar: online.onlineUser.avatar,
+        text,
+      });
+    },
+    [onlineRoomCode, online.onlineUser]
+  );
+
+  // Notify with a soft ping + clickable preview bubble when a friend chats while chat is closed
+  useEffect(() => {
+    if (!onlineRoomCode || !latestChatMsg?.id) return undefined;
+    if (latestChatMsg.id === lastNotifiedChatIdRef.current) return undefined;
+    lastNotifiedChatIdRef.current = latestChatMsg.id;
+
+    if (showRoomChat) {
+      const t = setTimeout(() => setSeenChatCount(roomChatMessages.length), 0);
+      return () => clearTimeout(t);
+    }
+
+    if (
+      latestChatMsg.fromUid !== online.onlineUser?.uid &&
+      (!latestChatMsg.createdAt || Date.now() - latestChatMsg.createdAt < 10000)
+    ) {
+      sfx.chatPing();
+      const showT = setTimeout(() => {
+        setChatPreviewMsg(latestChatMsg);
+        if (chatPreviewTimerRef.current) clearTimeout(chatPreviewTimerRef.current);
+        chatPreviewTimerRef.current = setTimeout(() => {
+          setChatPreviewMsg((curr) =>
+            curr?.id === latestChatMsg.id ? null : curr
+          );
+        }, 3600);
+      }, 0);
+      return () => clearTimeout(showT);
+    }
+
+    return undefined;
+  }, [
+    onlineRoomCode,
+    latestChatMsg,
+    showRoomChat,
+    roomChatMessages.length,
+    online.onlineUser?.uid,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (chatPreviewTimerRef.current) clearTimeout(chatPreviewTimerRef.current);
+    };
+  }, []);
+
   return (
     <>
       {activeGame ? (
@@ -149,6 +230,8 @@ export default function App() {
           roomCode={onlineRoomCode}
           roomInteraction={online.activeRoom?.interaction || null}
           onSendInteraction={handleSendRoomInteraction}
+          unreadChatCount={unreadChatCount}
+          onOpenChat={handleOpenRoomChat}
           profile={profile}
           onUpdateProfile={updateProfile}
           onResetStats={handleResetStats}
@@ -156,7 +239,12 @@ export default function App() {
           onRestartLocal={restartLocalGame}
           onExitLocal={clearLocalMatch}
           onReturnOnlineToLobby={online.returnOnlineToLobby}
-          onLeaveOnlineRoom={online.leaveCurrentRoom}
+          onLeaveOnlineRoom={() => {
+            setShowRoomChat(false);
+            setSeenChatCount(0);
+            setChatPreviewMsg(null);
+            online.leaveCurrentRoom();
+          }}
           onInjectSandboxCard={(targetId, spec) =>
             setLocalGame((prev) =>
               prev ? injectSandboxCard(prev, targetId, spec) : prev
@@ -216,16 +304,50 @@ export default function App() {
                 myUser={online.onlineUser}
                 onlinePlayers={online.onlinePlayers}
                 invitedUids={online.invitedUids}
+                unreadChatCount={unreadChatCount}
+                onOpenChat={handleOpenRoomChat}
                 onToggleReady={online.toggleRoomReady}
                 onChangeCoin={online.changeRoomCoin}
                 onUpdateSettings={online.updateActiveRoomSettings}
                 onKickMember={online.kickRoomMember}
                 onSendInvite={online.sendInviteInRoom}
                 onStartOnlineMatch={online.startOnlineMatch}
-                onLeaveRoom={online.leaveCurrentRoom}
+                onLeaveRoom={() => {
+                  setShowRoomChat(false);
+                  setSeenChatCount(0);
+                  setChatPreviewMsg(null);
+                  online.leaveCurrentRoom();
+                }}
               />
             )}
         </>
+      )}
+
+      {/* Clickable live preview bubble when a message arrives while chat is closed */}
+      {onlineRoomCode && !showRoomChat && chatPreviewMsg && (
+        <button
+          type="button"
+          className="chat-preview-toast"
+          onClick={handleOpenRoomChat}
+        >
+          <span className="chat-preview-avatar">{chatPreviewMsg.fromAvatar || '💬'}</span>
+          <div className="chat-preview-copy">
+            <strong>{chatPreviewMsg.fromName}</strong>
+            <span>{chatPreviewMsg.text}</span>
+          </div>
+          <span className="chat-preview-open">Responder</span>
+        </button>
+      )}
+
+      {/* Shared Live Room Chat Modal (works in both Waiting Room & Active Online Match) */}
+      {onlineRoomCode && showRoomChat && online.onlineUser && (
+        <RoomChatModal
+          roomCode={onlineRoomCode}
+          myUid={online.onlineUser.uid}
+          messages={roomChatMessages}
+          onSendMessage={handleSendRoomChat}
+          onClose={handleCloseRoomChat}
+        />
       )}
 
       <InviteToast

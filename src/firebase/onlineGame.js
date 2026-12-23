@@ -1,4 +1,4 @@
-import { ref, runTransaction, update } from 'firebase/database';
+import { push, ref, runTransaction, set, update } from 'firebase/database';
 import { db } from './config.js';
 import { BOT_NAMES, COIN_SIDES } from '../game/constants.js';
 import {
@@ -307,5 +307,26 @@ export async function sendRoomInteraction(roomCode, { type, fromUid, fromName, f
   await update(ref(db, `rooms/${roomCode}`), {
     interaction: payload,
   });
+  return payload;
+}
+
+/**
+ * Appends a live chat message inside `/rooms/{roomCode}/chat`.
+ */
+export async function sendRoomChatMessage(roomCode, { fromUid, fromName, fromAvatar, text }) {
+  if (!roomCode || !fromUid) return null;
+  const cleanText = String(text || '').trim().slice(0, 140);
+  if (!cleanText) return null;
+
+  const msgRef = push(ref(db, `rooms/${roomCode}/chat`));
+  const payload = {
+    id: msgRef.key || `msg_${Date.now()}`,
+    fromUid,
+    fromName,
+    fromAvatar: fromAvatar || '🔥',
+    text: cleanText,
+    createdAt: Date.now(),
+  };
+  await set(msgRef, payload);
   return payload;
 }

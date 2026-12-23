@@ -9,6 +9,8 @@ export default function RoomLobbyModal({
   myUser,
   onlinePlayers,
   invitedUids,
+  unreadChatCount = 0,
+  onOpenChat,
   onToggleReady,
   onChangeCoin,
   onUpdateSettings,
@@ -99,6 +101,23 @@ export default function RoomLobbyModal({
           </div>
 
           <div className="room-header-actions">
+            {onOpenChat && (
+              <button
+                type="button"
+                className="btn-room-chat"
+                onClick={() => {
+                  sfx.select();
+                  onOpenChat();
+                }}
+              >
+                💬 Chat
+                {unreadChatCount > 0 && (
+                  <span className="chat-inline-badge">
+                    {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               className={`btn-invite-toggle ${showInvitePanel ? 'active' : ''}`}
