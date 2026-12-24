@@ -48,7 +48,6 @@ function makeControlledState({
   base.pendingDraw = 0;
   base.lastDrawValue = 0;
   base.unoVulnerablePlayerId = null;
-  base.preCalledUno = {};
 
   hands.forEach((h, i) => {
     if (base.players[i]) base.players[i].hand = h;
@@ -466,19 +465,17 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     expect(next.players[2].hand.length).toBe(7);
   });
 
-  it('serializes and hydrates gameState safely when Firebase RTDB omits empty arrays/objects', () => {
+  it('serializes and hydrates gameState safely when Firebase RTDB omits empty arrays', () => {
     const initial = createInitialGameState({ botCount: 1 });
     const serialized = serializeGameState(initial);
 
-    // Simulate Firebase RTDB stripping empty arrays & empty objects
+    // Simulate Firebase RTDB stripping empty arrays
     delete serialized.removedCards;
-    delete serialized.preCalledUno;
     serialized.players[1].hand = undefined;
 
     const hydrated = hydrateGameState(serialized);
     expect(Array.isArray(hydrated.removedCards)).toBe(true);
     expect(hydrated.removedCards.length).toBe(0);
-    expect(hydrated.preCalledUno).toEqual({});
     expect(Array.isArray(hydrated.players[1].hand)).toBe(true);
     expect(hydrated.players[1].hand.length).toBe(0);
   });

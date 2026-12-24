@@ -40,19 +40,12 @@ import { sfx } from '../utils/sound.js';
 
 /**
  * Custom hook encapsulating Firebase Authentication, Realtime Presence,
- * Multiplayer Rooms, Live Invites, and Abandonment Handling.
+ * Rooms (Bots & Friends), Live Invites, and Abandonment Handling.
  */
-export function useOnlineSession({
-  profile,
-  onSyncPlayerName,
-  isInLocalMatch,
-  onLeaveLocalMatch,
-}) {
+export function useOnlineSession({ profile }) {
   const [onlineUser, setOnlineUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [onlinePlayers, setOnlinePlayers] = useState([]);
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [showOnlineHub, setShowOnlineHub] = useState(false);
   const [activeRoomCode, setActiveRoomCode] = useState(null);
   const [activeRoom, setActiveRoom] = useState(null);
   const [incomingInvites, setIncomingInvites] = useState([]);
@@ -244,10 +237,9 @@ export function useOnlineSession({
   }, [activeRoomCode, onlineUid]);
 
   // 6. Keep presence status synchronized
-  const isInAnyMatch = isOnlineMatch || isInLocalMatch;
   useEffect(() => {
     if (!onlineUid) return;
-    const status = isInAnyMatch
+    const status = isOnlineMatch
       ? PRESENCE_STATUS.IN_GAME
       : activeRoomCode
         ? PRESENCE_STATUS.IN_ROOM
@@ -256,27 +248,13 @@ export function useOnlineSession({
       status,
       roomCode: activeRoomCode || null,
     });
-  }, [onlineUid, isInAnyMatch, activeRoomCode]);
+  }, [onlineUid, isOnlineMatch, activeRoomCode]);
 
   // ==================== ACTIONS ====================
 
-  const openOnline = () => {
-    if (onlineUser) {
-      if (activeRoomCode && activeRoom) {
-        setShowOnlineHub(false);
-      } else {
-        setShowOnlineHub(true);
-      }
-    } else {
-      setShowAuthModal(true);
-    }
-  };
-
   const handleAuthSuccess = (cloudProfile) => {
     setOnlineUser(cloudProfile);
-    onSyncPlayerName(cloudProfile.username);
-    setShowAuthModal(false);
-    setShowOnlineHub(true);
+    setRoomError('');
   };
 
   const changeCloudAvatar = async (emoji) => {
@@ -307,7 +285,7 @@ export function useOnlineSession({
     setActiveRoom(null);
     setIncomingInvites([]);
     setInvitedUids(new Set());
-    setShowOnlineHub(false);
+    setRoomError('');
 
     try {
       if (codeToLeave && onlineUser?.uid) {
@@ -328,7 +306,7 @@ export function useOnlineSession({
   };
 
   const createNewRoom = async () => {
-    if (!onlineUser) return;
+    if (!onlineUser) return false;
     leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
@@ -337,20 +315,22 @@ export function useOnlineSession({
         includeExpansion: profile.includeExpansion,
         drawMode: profile.drawMode,
         humanCoinSide: profile.humanCoinSide,
+        botFill: 1,
       });
       setInvitedUids(new Set());
       setActiveRoomCode(code);
-      setShowOnlineHub(false);
+      return true;
     } catch (err) {
       sfx.danger();
       setRoomError(err.message || 'No se pudo crear la sala.');
+      return false;
     } finally {
       setRoomBusy(false);
     }
   };
 
   const joinRoomByCode = async (codeInput) => {
-    if (!onlineUser) return;
+    if (!onlineUser) return false;
     leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
@@ -358,17 +338,18 @@ export function useOnlineSession({
       const code = await joinRoom(codeInput, onlineUser, profile.humanCoinSide);
       setInvitedUids(new Set());
       setActiveRoomCode(code);
-      setShowOnlineHub(false);
+      return true;
     } catch (err) {
       sfx.danger();
       setRoomError(err.message || 'No se pudo entrar a la sala.');
+      return false;
     } finally {
       setRoomBusy(false);
     }
   };
 
   const quickInviteFromHub = async (targetUid) => {
-    if (!onlineUser) return;
+    if (!onlineUser) return false;
     leavingRoomRef.current = false;
     setRoomBusy(true);
     setRoomError('');
@@ -379,14 +360,16 @@ export function useOnlineSession({
           includeExpansion: profile.includeExpansion,
           drawMode: profile.drawMode,
           humanCoinSide: profile.humanCoinSide,
+          botFill: 0,
         }));
       await sendRoomInvite({ fromUser: onlineUser, toUid: targetUid, roomCode: code });
       markRecentlyInvited(targetUid);
       setActiveRoomCode(code);
-      setShowOnlineHub(false);
+      return true;
     } catch (err) {
       sfx.danger();
       setRoomError(err.message || 'No se pudo enviar la invitación.');
+      return false;
     } finally {
       setRoomBusy(false);
     }
@@ -417,8 +400,6 @@ export function useOnlineSession({
       }
       await leaveRoom(activeRoomCode, onlineUser.uid).catch(() => {});
     }
-    onLeaveLocalMatch();
-    setShowOnlineHub(false);
     setRoomError('');
     try {
       const code = await joinRoom(invite.roomCode, onlineUser, profile.humanCoinSide);
@@ -427,7 +408,6 @@ export function useOnlineSession({
     } catch (err) {
       sfx.danger();
       setRoomError(err.message || 'La sala ya no está disponible.');
-      setShowOnlineHub(true);
     }
   };
 
@@ -445,7 +425,6 @@ export function useOnlineSession({
     setActiveRoomCode(null);
     setActiveRoom(null);
     setInvitedUids(new Set());
-    setShowOnlineHub(false);
 
     try {
       if (codeToLeave && onlineUser?.uid) {
@@ -466,7 +445,7 @@ export function useOnlineSession({
       return null;
     } catch (err) {
       sfx.danger();
-      return err.message || 'No se pudo iniciar la partida online.';
+      return err.message || 'No se pudo iniciar la partida.';
     }
   };
 
@@ -481,10 +460,6 @@ export function useOnlineSession({
     onlineUser,
     authLoading,
     onlinePlayers,
-    showAuthModal,
-    setShowAuthModal,
-    showOnlineHub,
-    setShowOnlineHub,
     activeRoom,
     isOnlineMatch,
     isOnlineHost,
@@ -493,7 +468,6 @@ export function useOnlineSession({
     roomBusy,
     roomError,
     clearRoomError: () => setRoomError(''),
-    openOnline,
     handleAuthSuccess,
     changeCloudAvatar,
     recordCloudResult,

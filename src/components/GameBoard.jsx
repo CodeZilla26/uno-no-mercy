@@ -39,7 +39,6 @@ import FinalAttackModal from './FinalAttackModal.jsx';
 import MercySaveModal from './MercySaveModal.jsx';
 import RulesModal from './RulesModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
-import SandboxPanel from './SandboxPanel.jsx';
 
 const COLOR_ORDER = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
 
@@ -75,21 +74,13 @@ export default function GameBoard({
   onOpenChat,
   profile,
   onUpdateProfile,
-  onResetStats,
   dispatchGameAction,
-  onRestartLocal,
-  onExitLocal,
   onReturnOnlineToLobby,
   onLeaveOnlineRoom,
-  onInjectSandboxCard,
-  onSetSandboxCoin,
 }) {
   const [showPauseMenu, setShowPauseMenu] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [showSandbox, setShowSandbox] = useState(false);
-  const [showLog, setShowLog] = useState(false);
-  const [peekCards, setPeekCards] = useState(false);
   const [armedNoMercy, setArmedNoMercy] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState(null);
   const [dismissedRouletteId, setDismissedRouletteId] = useState(null);
@@ -238,6 +229,7 @@ export default function GameBoard({
 
   if (!me) return null;
 
+  const hasHumanOpponents = opponents.some((o) => !o.isBot);
   const visibleDiscardStack = activeGame.discardPile.slice(-4);
   const currentPlayer = activeGame.players[activeGame.currentPlayerIndex];
   const isMyTurn =
@@ -411,7 +403,7 @@ export default function GameBoard({
         </div>
 
         <div className="hud-right-group">
-          {isOnlineMatch && onOpenChat && (
+          {isOnlineMatch && hasHumanOpponents && onOpenChat && (
             <button
               type="button"
               className="hud-circle-btn hud-chat-btn"
@@ -431,7 +423,7 @@ export default function GameBoard({
               )}
             </button>
           )}
-          {isOnlineMatch && (
+          {isOnlineMatch && hasHumanOpponents && (
             <button
               type="button"
               className={`hud-circle-btn fx-trigger-btn ${showInteractionPicker ? 'active' : ''} ${
@@ -460,8 +452,8 @@ export default function GameBoard({
         </div>
       </header>
 
-      {/* Floating Emoji Screen-Effects Picker (Online) */}
-      {isOnlineMatch && showInteractionPicker && (
+      {/* Floating Emoji Screen-Effects Picker (when facing humans) */}
+      {isOnlineMatch && hasHumanOpponents && showInteractionPicker && (
         <div className="fx-picker-popover">
           <div className="fx-picker-head">
             <span>Lanzar a los rivales</span>
@@ -503,8 +495,6 @@ export default function GameBoard({
                   activeGame.phase !== 'game_over' && currentPlayer?.id === opp.id
                 }
                 isUnoVulnerable={activeGame.unoVulnerablePlayerId === opp.id}
-                hasPreCalledUno={Boolean(activeGame.preCalledUno?.[opp.id])}
-                peekCards={!isOnlineMatch && peekCards}
                 onCatchUno={handleCatchUno}
               />
             ))}
@@ -742,45 +732,6 @@ export default function GameBoard({
             )}
           </section>
         </main>
-
-        {!isOnlineMatch && showSandbox && (
-          <SandboxPanel
-            activeColor={activeGame.activeColor}
-            players={activeGame.players}
-            peekCards={peekCards}
-            onTogglePeek={setPeekCards}
-            onInjectCard={onInjectSandboxCard}
-            onSetCoin={(targetId, side) => {
-              setArmedNoMercy(false);
-              onSetSandboxCoin(targetId, side);
-            }}
-            onClose={() => setShowSandbox(false)}
-          />
-        )}
-
-        {showLog && (
-          <aside className="log-panel">
-            <div className="sandbox-head">
-              <h3>📜 Registro</h3>
-              <button
-                type="button"
-                className="btn-icon"
-                onClick={() => setShowLog(false)}
-                aria-label="Cerrar registro"
-              >
-                ✕
-              </button>
-            </div>
-            <ul className="log-list">
-              {activeGame.logs.map((entry) => (
-                <li key={entry.id} className={`log-item tone-${entry.tone}`}>
-                  <span className="log-turn">T{entry.turn}</span>
-                  <span>{entry.text}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
       </div>
 
       {/* Pause Menu Sheet */}
@@ -834,44 +785,7 @@ export default function GameBoard({
                 ⚙️ Ajustes (Sonido / Control)
               </button>
 
-              {!isOnlineMatch && (
-                <button
-                  type="button"
-                  className="pause-action-btn"
-                  onClick={() => {
-                    setShowPauseMenu(false);
-                    setShowSandbox((v) => !v);
-                  }}
-                >
-                  🧪 {showSandbox ? 'Ocultar' : 'Abrir'} Modo Pruebas
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="pause-action-btn"
-                onClick={() => {
-                  setShowPauseMenu(false);
-                  setShowLog((v) => !v);
-                }}
-              >
-                📜 {showLog ? 'Ocultar' : 'Ver'} Registro
-              </button>
-
-              {!isOnlineMatch && (
-                <button
-                  type="button"
-                  className="pause-action-btn"
-                  onClick={() => {
-                    setShowPauseMenu(false);
-                    onRestartLocal();
-                  }}
-                >
-                  ↻ Reiniciar mesa
-                </button>
-              )}
-
-              {isOnlineMatch && isOnlineHost && (
+              {isOnlineHost && (
                 <button
                   type="button"
                   className="pause-action-btn"
@@ -880,7 +794,7 @@ export default function GameBoard({
                     onReturnOnlineToLobby();
                   }}
                 >
-                  ↩️ Volver todos a la sala
+                  ↩️ Volver a la sala
                 </button>
               )}
 
@@ -889,16 +803,10 @@ export default function GameBoard({
                 className="pause-action-btn danger"
                 onClick={() => {
                   setShowPauseMenu(false);
-                  if (isOnlineMatch) {
-                    onLeaveOnlineRoom();
-                  } else {
-                    onExitLocal();
-                  }
+                  onLeaveOnlineRoom();
                 }}
               >
-                {isOnlineMatch
-                  ? '🚪 Salir de la partida online'
-                  : '🏠 Salir al menú principal'}
+                🚪 Salir de la sala
               </button>
             </div>
           </div>
@@ -1008,7 +916,6 @@ export default function GameBoard({
         <SettingsModal
           profile={profile}
           onUpdateProfile={onUpdateProfile}
-          onResetStats={onResetStats}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -1036,47 +943,26 @@ export default function GameBoard({
                   : `${winner.name} fue el último jugador en pie tras la regla de 25 cartas.`}
             </p>
             <div className="winner-actions">
-              {isOnlineMatch ? (
-                <>
-                  {isOnlineHost ? (
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      onClick={onReturnOnlineToLobby}
-                    >
-                      ↻ Volver a la sala (Revancha)
-                    </button>
-                  ) : (
-                    <p className="waiting-host-note">
-                      ⏳ Esperando a que el anfitrión inicie la revancha...
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={onLeaveOnlineRoom}
-                  >
-                    🚪 Salir de la sala
-                  </button>
-                </>
+              {isOnlineHost ? (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={onReturnOnlineToLobby}
+                >
+                  ↻ Volver a la sala (Revancha)
+                </button>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={onRestartLocal}
-                  >
-                    ↻ Jugar revancha
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={onExitLocal}
-                  >
-                    🏠 Menú principal
-                  </button>
-                </>
+                <p className="waiting-host-note">
+                  ⏳ Esperando a que el anfitrión inicie la revancha...
+                </p>
               )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onLeaveOnlineRoom}
+              >
+                🚪 Salir al menú principal
+              </button>
             </div>
           </div>
         </div>

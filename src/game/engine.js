@@ -9,9 +9,8 @@ import {
   getCardLabel,
   isActionOrWildCard,
 } from './constants.js';
-import { createCard, createNoMercyDeck, shuffle } from './deck.js';
+import { createNoMercyDeck, shuffle } from './deck.js';
 
-let logIdCounter = 1;
 
 function cloneState(state) {
   return {
@@ -24,8 +23,6 @@ function cloneState(state) {
     drawPile: [...state.drawPile],
     discardPile: [...state.discardPile],
     removedCards: [...state.removedCards],
-    preCalledUno: { ...state.preCalledUno },
-    logs: [...state.logs],
     pendingAction: state.pendingAction ? { ...state.pendingAction } : null,
     lastRoulette: state.lastRoulette
       ? { ...state.lastRoulette, revealedCards: [...state.lastRoulette.revealedCards] }
@@ -40,12 +37,6 @@ function cloneState(state) {
   };
 }
 
-function addLog(state, text, tone = 'info') {
-  state.logs = [
-    { id: logIdCounter++, text, tone, turn: state.turnCount },
-    ...state.logs,
-  ].slice(0, 80);
-}
 
 function setBanner(state, title, subtitle = '', tone = 'info') {
   state.banner = { id: Date.now() + Math.random(), title, subtitle, tone };
@@ -117,7 +108,6 @@ function ensureDrawPile(state) {
   const rest = state.discardPile.slice(0, -1);
   state.drawPile = shuffle(rest);
   state.discardPile = [top];
-  addLog(state, 'Se barajó el mazo de descarte para reponer cartas.', 'system');
 }
 
 function drawOneFromPile(state) {
@@ -138,7 +128,6 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
   }
   player.hand = [];
   player.coin.used = true;
-  delete state.preCalledUno[player.id];
   if (state.unoVulnerablePlayerId === player.id) {
     state.unoVulnerablePlayerId = null;
   }
@@ -152,11 +141,6 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
   }
 
   if (isEmergencySave) {
-    addLog(
-      state,
-      `🛡️ ¡${player.name} activó su ficha MERCY para evitar la eliminación (tenía ${discardedCount} cartas)! Puso su mano bajo el mazo y tomó ${drawn} nuevas.`,
-      'special'
-    );
     setBanner(
       state,
       `🛡️ ¡${player.name} SE SALVÓ CON MERCY!`,
@@ -164,11 +148,6 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
       'special'
     );
   } else {
-    addLog(
-      state,
-      `🛡️ ¡${player.name} activó su ficha MERCY! Colocó ${discardedCount} cartas bajo el mazo y tomó ${drawn} nuevas.`,
-      'special'
-    );
     setBanner(
       state,
       `🛡️ ¡FICHA MERCY ACTIVADA!`,
@@ -179,19 +158,12 @@ function performMercyCoinEffect(state, player, { isEmergencySave = false } = {})
 }
 
 function eliminatePlayer(state, player) {
-  const removedCount = player.hand.length;
   state.removedCards.push(...player.hand);
   player.hand = [];
   player.eliminated = true;
-  delete state.preCalledUno[player.id];
   if (state.unoVulnerablePlayerId === player.id) {
     state.unoVulnerablePlayerId = null;
   }
-  addLog(
-    state,
-    `☠️ ${player.name} alcanzó ${removedCount} cartas (límite ${MERCY_LIMIT}) y queda ELIMINADO. Sus cartas se apartan del juego.`,
-    'danger'
-  );
   setBanner(
     state,
     `¡${player.name} ELIMINADO!`,
@@ -216,7 +188,6 @@ function checkMercyAndVictory(state, { resumeTurnFromIndex = null, resumeTurnSte
     state.winReason = 'empty_hand';
     state.pendingAction = null;
     state.unoVulnerablePlayerId = null;
-    addLog(state, `🏆 ¡${emptyWinner.name} se quedó sin cartas y GANÓ la partida!`, 'win');
     setBanner(state, `¡${emptyWinner.name} GANA!`, 'Se quedó sin cartas', 'win');
     return 'game_over';
   }
@@ -263,11 +234,6 @@ function checkMercyAndVictory(state, { resumeTurnFromIndex = null, resumeTurnSte
     state.winReason = 'last_standing';
     state.pendingAction = null;
     state.unoVulnerablePlayerId = null;
-    addLog(
-      state,
-      `🏆 ¡${alive[0].name} es el último jugador en pie y GANA la partida!`,
-      'win'
-    );
     setBanner(state, `¡${alive[0].name} GANA!`, 'Último jugador en pie', 'win');
     return 'game_over';
   }
@@ -278,21 +244,7 @@ function checkMercyAndVictory(state, { resumeTurnFromIndex = null, resumeTurnSte
 function evaluateUnoAfterPlay(state, player) {
   if (player.eliminated) return;
   if (player.hand.length === 1) {
-    if (state.preCalledUno[player.id]) {
-      state.preCalledUno[player.id] = false;
-      state.unoVulnerablePlayerId = null;
-      addLog(state, `📣 ¡${player.name} anunció UNO a tiempo!`, 'uno');
-      setBanner(state, `¡UNO!`, `${player.name} está a 1 carta de ganar`, 'uno');
-    } else {
-      state.unoVulnerablePlayerId = player.id;
-      addLog(
-        state,
-        `⚠️ ${player.name} quedó con 1 carta sin anunciar UNO.`,
-        'warning'
-      );
-    }
-  } else {
-    state.preCalledUno[player.id] = false;
+    state.unoVulnerablePlayerId = player.id;
   }
 }
 
@@ -404,7 +356,6 @@ export function createInitialGameState({
     includeExpansion,
     pendingAction: null,
     unoVulnerablePlayerId: null,
-    preCalledUno: {},
     winnerId: null,
     winReason: null,
     turnCount: 1,
@@ -416,16 +367,8 @@ export function createInitialGameState({
       subtitle: `Carta inicial: ${getCardLabel(startCard)}`,
       tone: 'info',
     },
-    logs: [],
   };
 
-  addLog(
-    state,
-    `Partida iniciada (${players.length} jugadores${includeExpansion ? ' · Expansión activa' : ''}). Tu ficha: ${
-      players[0].coin.side === COIN_SIDES.MERCY ? 'Mercy (Piedad)' : 'No Mercy (Sin Piedad)'
-    }. Carta inicial: ${getCardLabel(startCard)}.`,
-    'system'
-  );
 
   return state;
 }
@@ -521,8 +464,6 @@ export function declareUno(prevState, playerId) {
 
   const state = cloneState(prevState);
   state.unoVulnerablePlayerId = null;
-  state.preCalledUno[playerId] = false;
-  addLog(state, `📣 ¡${player.name} anunció UNO!`, 'uno');
   setBanner(state, '¡UNO!', `${player.name} está a 1 carta de ganar`, 'uno');
   return state;
 }
@@ -552,11 +493,6 @@ export function catchUno(prevState, catcherId) {
   }
 
   state.unoVulnerablePlayerId = null;
-  addLog(
-    state,
-    `🚨 ¡${catcher.name} atrapó a ${target.name} sin decir UNO! ${target.name} toma +${drawn.length} cartas.`,
-    'warning'
-  );
   setBanner(
     state,
     '¡ATRAPADO SIN UNO!',
@@ -584,7 +520,6 @@ function finalizeCardEffect(
   }
 
   const effectiveDraw = doubledByNoMercy ? card.drawValue * 2 : card.drawValue;
-  const noMercyTag = doubledByNoMercy ? ' 🔥[FICHA NO MERCY ×2]' : '';
 
   switch (card.type) {
     case CARD_TYPES.NUMBER: {
@@ -604,11 +539,6 @@ function finalizeCardEffect(
             const receiverIdx = getNextActivePlayerIndex(state, idx, 1);
             state.players[receiverIdx].hand = snapshotHands.get(idx);
           }
-          addLog(
-            state,
-            `🔄 ¡Carta 0! Todos los jugadores pasan sus manos al siguiente jugador.`,
-            'special'
-          );
           setBanner(
             state,
             '¡MANOS ROTADAS! (0)',
@@ -632,11 +562,6 @@ function finalizeCardEffect(
           const temp = actor.hand;
           actor.hand = target.hand;
           target.hand = temp;
-          addLog(
-            state,
-            `🤝 ¡Carta 7! ${actor.name} intercambió su mano con ${target.name}.`,
-            'special'
-          );
           setBanner(
             state,
             '¡INTERCAMBIO DE MANOS! (7)',
@@ -655,11 +580,6 @@ function finalizeCardEffect(
           playerId: actor.id,
           actorIndex,
         };
-        addLog(
-          state,
-          `🤝 ${actor.name} jugó un 7 y elige con quién intercambiar mano...`,
-          'special'
-        );
         return state;
       }
 
@@ -671,11 +591,6 @@ function finalizeCardEffect(
 
     case CARD_TYPES.PLAY_AGAIN_10: {
       state.activeColor = card.color;
-      addLog(
-        state,
-        `🔁 ¡10 – Juega de Nuevo! ${actor.name} vuelve a jugar inmediatamente.`,
-        'special'
-      );
       setBanner(state, '¡10 – JUEGA DE NUEVO!', `${actor.name} juega de nuevo`, 'special');
       evaluateUnoAfterPlay(state, actor);
       state.currentPlayerIndex = actorIndex;
@@ -687,7 +602,6 @@ function finalizeCardEffect(
       state.activeColor = card.color;
       const skippedIdx = getNextActivePlayerIndex(state, actorIndex, 1);
       const skippedPlayer = state.players[skippedIdx];
-      addLog(state, `⊘ ${actor.name} saltó el turno de ${skippedPlayer.name}.`, 'action');
       setBanner(state, '¡TURNO SALTADO!', `${skippedPlayer.name} pierde el turno`, 'action');
       evaluateUnoAfterPlay(state, actor);
       state.currentPlayerIndex = getNextActivePlayerIndex(state, actorIndex, 2);
@@ -699,17 +613,11 @@ function finalizeCardEffect(
       state.activeColor = card.color;
       state.direction *= -1;
       if (activeCount === 2) {
-        addLog(
-          state,
-          `⇄ ${actor.name} jugó Reversa (en 2 jugadores actúa como Salta y vuelve a jugar).`,
-          'action'
-        );
         setBanner(state, '¡REVERSA!', `${actor.name} vuelve a jugar`, 'action');
         evaluateUnoAfterPlay(state, actor);
         state.currentPlayerIndex = actorIndex;
       } else {
         const dirText = state.direction === 1 ? 'horario ↻' : 'antihorario ↺';
-        addLog(state, `⇄ ${actor.name} cambió la dirección a ${dirText}.`, 'action');
         setBanner(state, '¡CAMBIO DE DIRECCIÓN!', `Ahora va en sentido ${dirText}`, 'action');
         evaluateUnoAfterPlay(state, actor);
         state.currentPlayerIndex = getNextActivePlayerIndex(state, actorIndex, 1);
@@ -729,11 +637,6 @@ function finalizeCardEffect(
       }
 
       const totalDropped = sameColorCards.length + 1;
-      addLog(
-        state,
-        `🔥 ¡Descarta Todo! ${actor.name} eliminó ${totalDropped} cartas ${COLOR_LABELS[card.color]} de su mano.`,
-        'special'
-      );
       setBanner(
         state,
         `¡DESCARTA TODO! (-${totalDropped})`,
@@ -750,11 +653,6 @@ function finalizeCardEffect(
 
     case CARD_TYPES.SKIP_EVERYONE: {
       state.activeColor = card.color;
-      addLog(
-        state,
-        `⚡ ¡Salta a Todos! ${actor.name} salta a todos y vuelve a jugar.`,
-        'special'
-      );
       setBanner(state, '¡SALTA A TODOS!', `${actor.name} juega de nuevo`, 'special');
       evaluateUnoAfterPlay(state, actor);
       state.currentPlayerIndex = actorIndex;
@@ -767,11 +665,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `💣 ${actor.name} lanzó +2${noMercyTag} (efecto +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
-        'danger'
-      );
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
@@ -789,11 +682,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `💣 ${actor.name} lanzó +4 ${COLOR_LABELS[card.color]}${noMercyTag} (efecto +${effectiveDraw} · acumulado: +${state.pendingDraw}) hacia ${state.players[nextIdx].name}.`,
-        'danger'
-      );
       setBanner(
         state,
         `¡ACUMULADO +${state.pendingDraw}!${doubledByNoMercy ? ' (×2 NO MERCY)' : ''}`,
@@ -812,11 +700,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `🌪️ ${actor.name} jugó Comodín Reversa +4${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
-        'danger'
-      );
       setBanner(
         state,
         `¡REVERSA +4${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
@@ -834,11 +717,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `💥 ${actor.name} jugó Comodín +6${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}.`,
-        'danger'
-      );
       setBanner(
         state,
         `¡COMODÍN +6${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
@@ -857,11 +735,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `🌋 ${actor.name} lanzó Comodín Reversa +8${noMercyTag} (${COLOR_LABELS[state.activeColor]}). Cambia dirección y ${state.players[nextIdx].name} enfrenta +${state.pendingDraw}.`,
-        'danger'
-      );
       setBanner(
         state,
         `¡REVERSA +8${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
@@ -879,11 +752,6 @@ function finalizeCardEffect(
       state.pendingDraw += effectiveDraw;
       state.lastDrawValue = card.drawValue;
       const nextIdx = getNextActivePlayerIndex(state, actorIndex, 1);
-      addLog(
-        state,
-        `☄️ ${actor.name} desató COMODÍN +10${noMercyTag} (${COLOR_LABELS[state.activeColor]}). ¡Acumulado: +${state.pendingDraw} para ${state.players[nextIdx].name}!`,
-        'danger'
-      );
       setBanner(
         state,
         `¡COMODÍN +10${doubledByNoMercy ? ' ×2' : ''}! (Total +${state.pendingDraw})`,
@@ -907,11 +775,6 @@ function finalizeCardEffect(
         victimId: victim.id,
         victimIndex: victimIdx,
       };
-      addLog(
-        state,
-        `🎡 ¡Ruleta de Color! ${actor.name} obliga a ${victim.name} a elegir un color y revelar cartas hasta encontrarlo.`,
-        'special'
-      );
       setBanner(
         state,
         '¡RULETA DE COLOR!',
@@ -934,11 +797,6 @@ function finalizeCardEffect(
       }
 
       state.activeColor = continueColor;
-      addLog(
-        state,
-        `🌈 ¡Comodín Descarta Todo! ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[targetDiscardColor]} y eligió continuar con ${COLOR_LABELS[continueColor]}.`,
-        'special'
-      );
       setBanner(
         state,
         `¡DESCARTA TODO! (-${matching.length})`,
@@ -1011,13 +869,6 @@ function finalizeCardEffect(
         victims: victimsSummary,
       };
 
-      addLog(
-        state,
-        megaTrigger
-          ? `⚔️ ¡ATAQUE FINAL DEFINITIVO! ${actor.name} reveló ${actionCount} cartas de acción/comodín: ¡${victim.name} toma ${victimDrawn} y los demás toman 5!`
-          : `⚔️ ¡Comodín Ataque Final! ${actor.name} reveló ${actionCount} carta(s) de acción/comodín: ${victim.name} toma ${victimDrawn}.`,
-        'danger'
-      );
       setBanner(
         state,
         megaTrigger ? '⚔️ ¡ATAQUE FINAL MASIVO (+25 / +5)!' : `⚔️ ¡ATAQUE FINAL (+${victimDrawn})!`,
@@ -1041,25 +892,17 @@ function finalizeCardEffect(
     case CARD_TYPES.WILD_SUDDEN_DEATH: {
       state.activeColor = chosenColor || 'red';
       const activeList = getActivePlayers(state);
-      let totalDrawn = 0;
 
       for (const p of activeList) {
         while (p.hand.length < SUDDEN_DEATH_TARGET) {
           const drawn = drawOneFromPile(state);
           if (!drawn) break;
           p.hand.push(drawn);
-          totalDrawn++;
         }
-        state.preCalledUno[p.id] = false;
       }
 
       state.unoVulnerablePlayerId = null;
 
-      addLog(
-        state,
-        `☠️ ¡COMODÍN MUERTE SÚBITA! (${COLOR_LABELS[state.activeColor]}). Todos los jugadores tomaron hasta tener ${SUDDEN_DEATH_TARGET} cartas (${totalDrawn} cartas repartidas).`,
-        'danger'
-      );
       setBanner(
         state,
         `☠️ ¡MUERTE SÚBITA (${SUDDEN_DEATH_TARGET} CARTAS)!`,
@@ -1191,11 +1034,6 @@ function applyWildDiscardStep(state, actorIndex, discardColor) {
     state.discardPile.push(...matching, topCard);
   }
 
-  addLog(
-    state,
-    `🌈 ${actor.name} descartó ${matching.length} carta(s) ${COLOR_LABELS[discardColor]} con Comodín Descarta Todo.`,
-    'special'
-  );
 
   // If discarding emptied the player's hand -> instant victory!
   if (actor.hand.length === 0) {
@@ -1243,11 +1081,6 @@ export function resolveWildContinueColor(prevState, continueColor) {
   state.phase = 'playing';
   state.pendingAction = null;
 
-  addLog(
-    state,
-    `🌈 ${actor.name} eligió continuar con el color ${COLOR_LABELS[continueColor]}.`,
-    'special'
-  );
   setBanner(
     state,
     `¡DESCARTA TODO! (-${discardedCount})`,
@@ -1300,11 +1133,6 @@ export function resolveSwapTarget(prevState, targetPlayerId) {
   state.phase = 'playing';
   state.pendingAction = null;
 
-  addLog(
-    state,
-    `🤝 ¡Carta 7! ${actor.name} intercambió su mano con ${target.name}.`,
-    'special'
-  );
   setBanner(
     state,
     '¡INTERCAMBIO DE MANOS! (7)',
@@ -1360,11 +1188,6 @@ export function resolveColorRoulette(prevState, chosenColor) {
     eliminated: victim.hand.length >= MERCY_LIMIT,
   };
 
-  addLog(
-    state,
-    `🎡 ${victim.name} eligió ${COLOR_LABELS[chosenColor]} en Ruleta de Color, reveló ${revealedCards.length} carta(s) y pierde su turno.`,
-    'special'
-  );
   setBanner(
     state,
     `RULETA DE COLOR: +${revealedCards.length}`,
@@ -1419,13 +1242,7 @@ export function drawAction(prevState, playerId) {
     state.pendingDraw = 0;
     state.lastDrawValue = 0;
     state.hasDrawnThisTurn = false;
-    state.preCalledUno[actor.id] = false;
 
-    addLog(
-      state,
-      `💥 ${actor.name} no pudo apilar, tomó ${drawnCount} cartas y perdió su turno.`,
-      'danger'
-    );
     setBanner(
       state,
       `¡TOMA ${drawnCount} CARTAS!`,
@@ -1451,25 +1268,17 @@ export function drawAction(prevState, playerId) {
 
   // Case 3: Official No Mercy "draw until playable" mode
   if (state.drawMode === 'until_playable') {
-    let drawnCount = 0;
     let foundPlayable = false;
 
     while (!foundPlayable && actor.hand.length < MERCY_LIMIT) {
       const card = drawOneFromPile(state);
       if (!card) break;
       actor.hand.push(card);
-      drawnCount++;
       if (canPlayCard(card, state)) {
         foundPlayable = true;
       }
     }
 
-    state.preCalledUno[actor.id] = false;
-    addLog(
-      state,
-      `🃏 ${actor.name} tomó ${drawnCount} carta(s) buscando jugada.`,
-      'info'
-    );
 
     const status = checkMercyAndVictory(state, {
       resumeTurnFromIndex: actorIndex,
@@ -1496,7 +1305,6 @@ export function drawAction(prevState, playerId) {
   }
 
   actor.hand.push(drawn);
-  state.preCalledUno[actor.id] = false;
 
   const isPlayable = canPlayCard(drawn, state);
   const status = checkMercyAndVictory(state, {
@@ -1508,11 +1316,9 @@ export function drawAction(prevState, playerId) {
 
   if (isPlayable) {
     state.hasDrawnThisTurn = true;
-    addLog(state, `🃏 ${actor.name} tomó 1 carta (¡es jugable!).`, 'info');
     return state;
   }
 
-  addLog(state, `🃏 ${actor.name} tomó 1 carta y pasó su turno.`, 'info');
   state.hasDrawnThisTurn = false;
   state.currentPlayerIndex = getNextActivePlayerIndex(state, actorIndex, 1);
   state.turnCount++;
@@ -1527,51 +1333,8 @@ export function passTurnAfterDraw(prevState, playerId) {
 
   const state = cloneState(prevState);
   state.hasDrawnThisTurn = false;
-  addLog(state, `⏭️ ${currentPlayer.name} pasó su turno.`, 'info');
   state.currentPlayerIndex = getNextActivePlayerIndex(state, actorIndex, 1);
   state.turnCount++;
   return state;
 }
 
-/**
- * Sandbox helper: injects a specific card into a player's hand.
- */
-export function injectSandboxCard(prevState, playerId, cardSpec) {
-  if (prevState.phase === 'game_over') return prevState;
-  const state = cloneState(prevState);
-  const player = state.players.find((p) => p.id === playerId && !p.eliminated);
-  if (!player) return prevState;
-
-  const card = createCard(cardSpec);
-  player.hand.push(card);
-  addLog(
-    state,
-    `🧪 [Pruebas] Se añadió ${getCardLabel(card)} a la mano de ${player.name}.`,
-    'system'
-  );
-  checkMercyAndVictory(state, { keepSameTurn: true });
-  return state;
-}
-
-/**
- * Sandbox helper: switches or resets a player's coin so you can test Mercy and No Mercy freely.
- */
-export function setSandboxCoin(prevState, playerId, side) {
-  if (prevState.phase === 'game_over') return prevState;
-  const state = cloneState(prevState);
-  const player = state.players.find((p) => p.id === playerId && !p.eliminated);
-  if (!player) return prevState;
-
-  player.coin = {
-    side: side === COIN_SIDES.NO_MERCY ? COIN_SIDES.NO_MERCY : COIN_SIDES.MERCY,
-    used: false,
-  };
-  addLog(
-    state,
-    `🧪 [Pruebas] Ficha de ${player.name} configurada a ${
-      player.coin.side === COIN_SIDES.MERCY ? 'Mercy (Piedad)' : 'No Mercy (×2)'
-    } (disponible).`,
-    'system'
-  );
-  return state;
-}

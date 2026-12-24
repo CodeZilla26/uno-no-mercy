@@ -382,7 +382,7 @@ export default function RoomLobbyModal({
               </div>
 
               <div className="room-setting-line">
-                <span>Bots de relleno</span>
+                <span>Bots en mesa</span>
                 <div className="mini-toggle">
                   {[0, 1, 2, 3]
                     .filter((n) => n <= maxBotsAllowed)

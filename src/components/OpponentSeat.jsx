@@ -1,13 +1,10 @@
 import React from 'react';
 import { COIN_SIDES, MERCY_LIMIT } from '../game/constants.js';
-import UnoCard from './UnoCard.jsx';
 
 export default function OpponentSeat({
   player,
   isCurrentTurn,
   isUnoVulnerable,
-  hasPreCalledUno,
-  peekCards,
   onCatchUno,
 }) {
   const count = player.hand.length;
@@ -94,9 +91,6 @@ export default function OpponentSeat({
             {!player.eliminated && count === 1 && !isUnoVulnerable && (
               <span className="badge badge-uno mini">UNO</span>
             )}
-            {!player.eliminated && hasPreCalledUno && count > 1 && (
-              <span className="badge badge-uno-soft mini">UNO</span>
-            )}
           </div>
         </div>
       </div>
@@ -109,16 +103,6 @@ export default function OpponentSeat({
         >
           🚨 ¡ATRAPAR UNO! (+2)
         </button>
-      )}
-
-      {!player.eliminated && peekCards && (
-        <div className="pod-peek-strip">
-          {player.hand.map((card) => (
-            <div key={card.id} className="pod-peek-card">
-              <UnoCard card={card} size="sm" />
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

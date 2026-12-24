@@ -1,34 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  createInitialGameState,
-  injectSandboxCard,
-  setSandboxCoin,
-} from './game/engine.js';
-import {
   commitOnlineGameAction,
   sendRoomChatMessage,
   sendRoomInteraction,
 } from './firebase/onlineGame.js';
 import { useOnlineSession } from './hooks/useOnlineSession.js';
-import {
-  loadProfile,
-  resetStatsInProfile,
-  saveProfile,
-} from './utils/storage.js';
+import { loadProfile, saveProfile } from './utils/storage.js';
 import { setAudioPreferences, sfx } from './utils/sound.js';
+import AuthScreen from './components/AuthScreen.jsx';
 import Lobby from './components/Lobby.jsx';
 import GameBoard from './components/GameBoard.jsx';
-import AuthModal from './components/AuthModal.jsx';
-import OnlineHubModal from './components/OnlineHubModal.jsx';
 import RoomLobbyModal from './components/RoomLobbyModal.jsx';
 import RoomChatModal from './components/RoomChatModal.jsx';
 import InviteToast from './components/InviteToast.jsx';
 
 export default function App() {
   const [profile, setProfile] = useState(() => loadProfile());
-  const [localConfig, setLocalConfig] = useState(null);
-  const [localGame, setLocalGame] = useState(null);
-  const [localMatchKey, setLocalMatchKey] = useState(0);
   const [showRoomChat, setShowRoomChat] = useState(false);
   const [seenChatCount, setSeenChatCount] = useState(0);
   const [chatPreviewMsg, setChatPreviewMsg] = useState(null);
@@ -45,10 +32,6 @@ export default function App() {
     });
   }, []);
 
-  const handleResetStats = useCallback(() => {
-    setProfile((prev) => resetStatsInProfile(prev));
-  }, []);
-
   // Sync audio & haptics preferences globally
   useEffect(() => {
     setAudioPreferences({
@@ -57,79 +40,35 @@ export default function App() {
     });
   }, [profile.soundEnabled, profile.hapticsEnabled]);
 
-  const clearLocalMatch = useCallback(() => {
-    setLocalGame(null);
-  }, []);
+  // Unified Firebase Auth, Realtime Presence, Rooms (Bots & Friends) & Invites
+  const online = useOnlineSession({ profile });
 
-  const syncPlayerName = useCallback(
-    (username) => updateProfile({ playerName: username }),
-    [updateProfile]
-  );
-
-  // Firebase Auth, Realtime Presence, Rooms & Invites encapsulated in custom hook
-  const online = useOnlineSession({
-    profile,
-    onSyncPlayerName: syncPlayerName,
-    isInLocalMatch: Boolean(localGame),
-    onLeaveLocalMatch: clearLocalMatch,
-  });
-
-  const activeGame = online.isOnlineMatch
-    ? online.activeRoom.gameState
-    : localGame;
-  const myPlayerId = online.isOnlineMatch ? online.onlineUser.uid : 'human';
+  const activeGame = online.isOnlineMatch ? online.activeRoom.gameState : null;
+  const myPlayerId = online.onlineUser?.uid || null;
   const onlineRoomCode = online.activeRoom?.code || null;
   const currentMatchKey = online.isOnlineMatch
     ? `${onlineRoomCode}_${online.activeRoom.matchId || 'online'}`
-    : `local_${localMatchKey}`;
+    : null;
 
-  // Unified state updater (local React state vs atomic Firebase transaction)
+  // Atomic Firebase transaction state updater
   const dispatchGameAction = useCallback(
     (reducerFn) => {
-      if (online.isOnlineMatch && onlineRoomCode) {
-        commitOnlineGameAction(onlineRoomCode, reducerFn).catch(() => {});
-      } else {
-        setLocalGame((prev) => (prev ? reducerFn(prev) : prev));
-      }
+      if (!online.isOnlineMatch || !onlineRoomCode) return;
+      commitOnlineGameAction(onlineRoomCode, reducerFn).catch(() => {});
     },
     [online.isOnlineMatch, onlineRoomCode]
   );
 
-  // Record match stats once per finished match (local + cloud)
+  // Record match stats once per finished match in unified Firebase counter (Bots + Humans)
   const { recordCloudResult } = online;
   useEffect(() => {
-    if (!activeGame || activeGame.phase !== 'game_over') return;
+    if (!activeGame || activeGame.phase !== 'game_over' || !currentMatchKey) return;
     if (recordedMatchKeyRef.current === currentMatchKey) return;
     recordedMatchKeyRef.current = currentMatchKey;
 
     const won = activeGame.winnerId === myPlayerId;
-    setProfile((prev) => {
-      const next = {
-        ...prev,
-        stats: {
-          ...prev.stats,
-          gamesPlayed: prev.stats.gamesPlayed + 1,
-          wins: prev.stats.wins + (won ? 1 : 0),
-        },
-      };
-      saveProfile(next);
-      return next;
-    });
-
     recordCloudResult({ won });
   }, [activeGame, currentMatchKey, myPlayerId, recordCloudResult]);
-
-  const startLocalGame = (newConfig) => {
-    setLocalConfig(newConfig);
-    setLocalMatchKey((k) => k + 1);
-    setLocalGame(createInitialGameState(newConfig));
-  };
-
-  const restartLocalGame = () => {
-    if (!localConfig) return;
-    setLocalMatchKey((k) => k + 1);
-    setLocalGame(createInitialGameState(localConfig));
-  };
 
   const handleSendRoomInteraction = useCallback(
     (typeId) => {
@@ -175,6 +114,13 @@ export default function App() {
     [onlineRoomCode, online.onlineUser]
   );
 
+  const handleLeaveRoom = useCallback(() => {
+    setShowRoomChat(false);
+    setSeenChatCount(0);
+    setChatPreviewMsg(null);
+    online.leaveCurrentRoom();
+  }, [online]);
+
   // Notify with a soft ping + clickable preview bubble when a friend chats while chat is closed
   useEffect(() => {
     if (!onlineRoomCode || !latestChatMsg?.id) return undefined;
@@ -218,14 +164,38 @@ export default function App() {
     };
   }, []);
 
+  // Pantalla 0: Splash mientras Firebase restaura la sesión
+  if (online.authLoading) {
+    return (
+      <div className="splash-screen-shell">
+        <div className="splash-card">
+          <div className="logo-badge home-logo">
+            <span className="logo-uno">UNO</span>
+            <span className="logo-mercy">SHOW &apos;EM NO MERCY</span>
+          </div>
+          <div className="splash-loader">
+            <span className="splash-dot" />
+            <span>Verificando sesión...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Pantalla 1: Acceso obligatorio (Login / Registro)
+  if (!online.onlineUser) {
+    return <AuthScreen onSuccess={online.handleAuthSuccess} />;
+  }
+
   return (
     <>
+      {/* Pantalla 4: Mesa de Juego */}
       {activeGame ? (
         <GameBoard
           key={currentMatchKey}
           activeGame={activeGame}
           myPlayerId={myPlayerId}
-          isOnlineMatch={online.isOnlineMatch}
+          isOnlineMatch
           isOnlineHost={online.isOnlineHost}
           roomCode={onlineRoomCode}
           roomInteraction={online.activeRoom?.interaction || null}
@@ -234,92 +204,47 @@ export default function App() {
           onOpenChat={handleOpenRoomChat}
           profile={profile}
           onUpdateProfile={updateProfile}
-          onResetStats={handleResetStats}
           dispatchGameAction={dispatchGameAction}
-          onRestartLocal={restartLocalGame}
-          onExitLocal={clearLocalMatch}
           onReturnOnlineToLobby={online.returnOnlineToLobby}
-          onLeaveOnlineRoom={() => {
-            setShowRoomChat(false);
-            setSeenChatCount(0);
-            setChatPreviewMsg(null);
-            online.leaveCurrentRoom();
-          }}
-          onInjectSandboxCard={(targetId, spec) =>
-            setLocalGame((prev) =>
-              prev ? injectSandboxCard(prev, targetId, spec) : prev
-            )
-          }
-          onSetSandboxCoin={(targetId, side) =>
-            setLocalGame((prev) =>
-              prev ? setSandboxCoin(prev, targetId, side) : prev
-            )
-          }
+          onLeaveOnlineRoom={handleLeaveRoom}
         />
       ) : (
         <>
+          {/* Pantalla 2: Menú Principal Unificado */}
           <Lobby
             profile={profile}
             onlineUser={online.onlineUser}
-            onlinePlayersCount={online.onlinePlayers.length}
-            authLoading={online.authLoading}
-            onOpenOnline={online.openOnline}
+            onlinePlayers={online.onlinePlayers}
+            invitedUids={online.invitedUids}
+            roomBusy={online.roomBusy}
+            roomError={online.roomError}
+            onClearRoomError={online.clearRoomError}
+            onCreateRoom={online.createNewRoom}
+            onJoinRoom={online.joinRoomByCode}
+            onQuickInvite={online.quickInviteFromHub}
+            onChangeAvatar={online.changeCloudAvatar}
+            onLogout={online.logoutOnline}
             onUpdateProfile={updateProfile}
-            onResetStats={handleResetStats}
-            onStart={startLocalGame}
           />
 
-          {online.showAuthModal && (
-            <AuthModal
-              onSuccess={online.handleAuthSuccess}
-              onClose={() => online.setShowAuthModal(false)}
-            />
-          )}
-
-          {online.showOnlineHub && online.onlineUser && (
-            <OnlineHubModal
-              onlineUser={online.onlineUser}
+          {/* Pantalla 3: Sala de Espera (Bots y/o Amigos) */}
+          {online.activeRoom && online.activeRoom.status === 'waiting' && (
+            <RoomLobbyModal
+              room={online.activeRoom}
+              myUser={online.onlineUser}
               onlinePlayers={online.onlinePlayers}
               invitedUids={online.invitedUids}
-              roomBusy={online.roomBusy}
-              roomError={online.roomError}
-              onClearRoomError={online.clearRoomError}
-              onCreateRoom={online.createNewRoom}
-              onJoinRoom={online.joinRoomByCode}
-              onQuickInvite={online.quickInviteFromHub}
-              onChangeAvatar={online.changeCloudAvatar}
-              onLogout={online.logoutOnline}
-              onClose={() => {
-                online.clearRoomError();
-                online.setShowOnlineHub(false);
-              }}
+              unreadChatCount={unreadChatCount}
+              onOpenChat={handleOpenRoomChat}
+              onToggleReady={online.toggleRoomReady}
+              onChangeCoin={online.changeRoomCoin}
+              onUpdateSettings={online.updateActiveRoomSettings}
+              onKickMember={online.kickRoomMember}
+              onSendInvite={online.sendInviteInRoom}
+              onStartOnlineMatch={online.startOnlineMatch}
+              onLeaveRoom={handleLeaveRoom}
             />
           )}
-
-          {online.activeRoom &&
-            online.activeRoom.status === 'waiting' &&
-            online.onlineUser && (
-              <RoomLobbyModal
-                room={online.activeRoom}
-                myUser={online.onlineUser}
-                onlinePlayers={online.onlinePlayers}
-                invitedUids={online.invitedUids}
-                unreadChatCount={unreadChatCount}
-                onOpenChat={handleOpenRoomChat}
-                onToggleReady={online.toggleRoomReady}
-                onChangeCoin={online.changeRoomCoin}
-                onUpdateSettings={online.updateActiveRoomSettings}
-                onKickMember={online.kickRoomMember}
-                onSendInvite={online.sendInviteInRoom}
-                onStartOnlineMatch={online.startOnlineMatch}
-                onLeaveRoom={() => {
-                  setShowRoomChat(false);
-                  setSeenChatCount(0);
-                  setChatPreviewMsg(null);
-                  online.leaveCurrentRoom();
-                }}
-              />
-            )}
         </>
       )}
 
@@ -339,8 +264,8 @@ export default function App() {
         </button>
       )}
 
-      {/* Shared Live Room Chat Modal (works in both Waiting Room & Active Online Match) */}
-      {onlineRoomCode && showRoomChat && online.onlineUser && (
+      {/* Shared Live Room Chat Modal (works in both Waiting Room & Active Match) */}
+      {onlineRoomCode && showRoomChat && (
         <RoomChatModal
           roomCode={onlineRoomCode}
           myUid={online.onlineUser.uid}

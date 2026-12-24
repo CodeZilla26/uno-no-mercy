@@ -38,8 +38,7 @@ function toArray(val) {
 
 /**
  * Re-hydrates a gameState coming back from Firebase RTDB, restoring any empty arrays
- * or objects (`hand`, `drawPile`, `removedCards`, `preCalledUno`, `logs`, etc.)
- * that Firebase omits when empty.
+ * (`hand`, `drawPile`, `removedCards`, etc.) that Firebase omits when empty.
  */
 export function hydrateGameState(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -79,10 +78,6 @@ export function hydrateGameState(raw) {
     drawPile: toArray(raw.drawPile),
     discardPile: toArray(raw.discardPile),
     removedCards: toArray(raw.removedCards),
-    logs: toArray(raw.logs),
-    preCalledUno: raw.preCalledUno && typeof raw.preCalledUno === 'object'
-      ? { ...raw.preCalledUno }
-      : {},
     pendingAction: raw.pendingAction || null,
     unoVulnerablePlayerId: raw.unoVulnerablePlayerId || null,
     winnerId: raw.winnerId || null,
@@ -211,19 +206,8 @@ export function applyPlayerAbandonment(prevState, abandonedPlayerId) {
     ...prevState,
     players: nextPlayers,
     removedCards: [...(prevState.removedCards || []), ...(quitter.hand || [])],
-    preCalledUno: { ...(prevState.preCalledUno || {}) },
-    logs: [
-      {
-        id: Date.now() + Math.random(),
-        text: `🚪 ${quitter.name} abandonó la sala.`,
-        tone: 'warning',
-        turn: prevState.turnCount,
-      },
-      ...(prevState.logs || []),
-    ].slice(0, 80),
   };
 
-  delete nextState.preCalledUno[quitter.id];
   if (nextState.unoVulnerablePlayerId === quitter.id) {
     nextState.unoVulnerablePlayerId = null;
   }
@@ -251,15 +235,6 @@ export function applyPlayerAbandonment(prevState, abandonedPlayerId) {
       subtitle: `${quitter.name} abandonó la sala`,
       tone: 'win',
     };
-    nextState.logs = [
-      {
-        id: Date.now() + Math.random(),
-        text: `🏆 ${winner.name} ganó la partida porque ${quitter.name} abandonó la sala.`,
-        tone: 'win',
-        turn: nextState.turnCount,
-      },
-      ...nextState.logs,
-    ].slice(0, 80);
     return nextState;
   }
 

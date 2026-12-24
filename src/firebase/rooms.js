@@ -64,7 +64,10 @@ export async function createRoom(user, initialSettings = {}) {
           ? Boolean(initialSettings.includeExpansion)
           : true,
       drawMode: initialSettings.drawMode || 'single',
-      botFill: 0,
+      botFill:
+        typeof initialSettings.botFill === 'number'
+          ? Math.max(0, Math.min(3, initialSettings.botFill))
+          : 1,
     },
     members: {
       [user.uid]: member,
