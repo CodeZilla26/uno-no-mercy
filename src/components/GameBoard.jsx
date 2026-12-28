@@ -574,7 +574,10 @@ export default function GameBoard({
                     onClick={handleDrawClick}
                   >
                     {activeGame.pendingDraw > 0
-                      ? `Tomar +${activeGame.pendingDraw}`
+                      ? iHaveMercy &&
+                        me.hand.length + activeGame.pendingDraw >= MERCY_LIMIT
+                        ? `Tomar +${activeGame.pendingDraw} · 🛡️`
+                        : `Tomar +${activeGame.pendingDraw}`
                       : activeGame.hasDrawnThisTurn
                         ? 'Pasar'
                         : 'Tomar'}
@@ -636,9 +639,13 @@ export default function GameBoard({
                   <button
                     type="button"
                     className={`thumb-coin-btn mercy ${me.coin.used ? 'used' : ''}`}
-                    disabled={!isMyTurn || me.coin.used}
+                    disabled={!isMyTurn || me.coin.used || activeGame.pendingDraw > 0}
                     onClick={handleUseMercyCoin}
-                    title="Usar Ficha Mercy (pon mano bajo mazo y toma 7)"
+                    title={
+                      activeGame.pendingDraw > 0
+                        ? `Resuelve primero el +${activeGame.pendingDraw} (si llegas a ${MERCY_LIMIT}+ cartas podrás salvarte con Mercy)`
+                        : 'Usar Ficha Mercy (pon mano bajo mazo y toma 7)'
+                    }
                   >
                     <span className="thumb-coin-icon">🛡️</span>
                     <span className="thumb-coin-label">

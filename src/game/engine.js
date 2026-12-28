@@ -376,9 +376,13 @@ export function createInitialGameState({
 /**
  * Proactive Mercy Coin activation during the player's own turn:
  * puts all cards in hand under the draw pile and draws 7 new cards.
+ * Blocked while facing an accumulated draw penalty (`pendingDraw > 0`):
+ * the player must either stack or draw first (if drawing hits 25+, the
+ * automatic `mercy_save` prompt triggers right after).
  */
 export function activateMercyCoin(prevState, playerId) {
   if (prevState.phase !== 'playing') return prevState;
+  if (prevState.pendingDraw > 0) return prevState;
   const actorIndex = prevState.currentPlayerIndex;
   const currentPlayer = prevState.players[actorIndex];
   if (

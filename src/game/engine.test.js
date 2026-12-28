@@ -290,10 +290,10 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     expect(next.currentPlayerIndex).toBe(0);
   });
 
-  it('Mercy Coin saves the human player from 25-card elimination via mercy_save phase', () => {
+  it('Mercy Coin cannot be used proactively during pendingDraw; triggers after drawing 25+ (15 + 10 -> save to 7)', () => {
     const wild10 = createCard({ color: 'wild', type: CARD_TYPES.WILD_DRAW10 });
     const filler = createCard({ color: 'red', type: CARD_TYPES.NUMBER, value: 4 });
-    const humanHand = Array.from({ length: 16 }, (_, i) =>
+    const humanHand = Array.from({ length: 15 }, (_, i) =>
       createCard({ color: 'green', type: CARD_TYPES.NUMBER, value: (i % 8) + 1 })
     );
 
@@ -304,15 +304,20 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     });
     state.currentPlayerIndex = 1;
 
-    // Bot plays Wild +10 -> human draws 10 (16 + 10 = 26 >= 25)
+    // Bot plays Wild +10 -> human has 15 cards and faces pendingDraw = 10
     state = playCard(state, 'bot-1', wild10.id, { chosenColor: 'red' });
+    expect(state.pendingDraw).toBe(10);
+
+    // Proactive Mercy activation is blocked while pendingDraw > 0 (avoids 7 + 10 = 17 trap)
+    expect(activateMercyCoin(state, 'human')).toBe(state);
+
+    // Human draws the +10 (15 + 10 = 25 >= 25) -> mercy_save triggers immediately!
     state = drawAction(state, 'human');
-
-    // Instead of instant elimination, human gets the Mercy save choice!
     expect(state.phase).toBe('mercy_save');
-    expect(state.pendingAction.cardCount).toBe(26);
+    expect(state.pendingAction.cardCount).toBe(25);
+    expect(state.pendingDraw).toBe(0);
 
-    // Human activates Mercy Coin -> survives with 7 new cards!
+    // Human activates Mercy Coin -> discards all 25 cards and survives with 7 new cards!
     state = resolveMercySave(state, true);
     expect(state.phase).toBe('playing');
     expect(state.players[0].eliminated).toBe(false);
