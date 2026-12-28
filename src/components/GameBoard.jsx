@@ -69,6 +69,7 @@ export default function GameBoard({
   isOnlineHost,
   roomCode,
   roomInteraction,
+  disconnectedTimers = {},
   onSendInteraction,
   unreadChatCount = 0,
   onOpenChat,
@@ -226,6 +227,20 @@ export default function GameBoard({
     }
     return { me: activeGame.players[myIdx], opponents: ordered };
   }, [activeGame, myPlayerId]);
+
+  const reconnectingTurnBanner = useMemo(() => {
+    if (!activeGame || activeGame.phase === 'game_over') return null;
+    const blockingId =
+      activeGame.pendingAction?.playerId ||
+      activeGame.pendingAction?.victimId ||
+      activeGame.players[activeGame.currentPlayerIndex]?.id;
+    if (!blockingId || blockingId === myPlayerId) return null;
+    const timer = disconnectedTimers[blockingId];
+    if (!timer) return null;
+    const target = activeGame.players.find((p) => p.id === blockingId);
+    if (!target || target.eliminated) return null;
+    return `📡 Esperando reconexión de ${target.name} (${timer.remainingSec}s)...`;
+  }, [activeGame, myPlayerId, disconnectedTimers]);
 
   if (!me) return null;
 
@@ -495,6 +510,7 @@ export default function GameBoard({
                   activeGame.phase !== 'game_over' && currentPlayer?.id === opp.id
                 }
                 isUnoVulnerable={activeGame.unoVulnerablePlayerId === opp.id}
+                reconnectSeconds={disconnectedTimers[opp.id]?.remainingSec ?? null}
                 onCatchUno={handleCatchUno}
               />
             ))}
@@ -502,7 +518,11 @@ export default function GameBoard({
 
           {/* Center Table Arena */}
           <section className="apk-center-arena">
-            {waitingRemotePrompt ? (
+            {reconnectingTurnBanner ? (
+              <div className="event-banner compact tone-warning">
+                <strong>{reconnectingTurnBanner}</strong>
+              </div>
+            ) : waitingRemotePrompt ? (
               <div className="event-banner compact tone-special">
                 <strong>{waitingRemotePrompt}</strong>
               </div>

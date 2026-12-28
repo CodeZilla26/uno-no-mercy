@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'uno_no_mercy_profile_v1';
+const ACTIVE_ROOM_KEY = 'uno_no_mercy_active_room_v1';
 
 const DEFAULT_PREFS = {
   drawMode: 'single',
@@ -33,5 +34,46 @@ export function saveProfile(profile) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
   } catch {
     // Ignore storage quota errors in private mode
+  }
+}
+
+export function loadActiveRoomCode(uid) {
+  if (!uid) return null;
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.uid === uid && typeof parsed.code === 'string' && parsed.code.length >= 4) {
+      return parsed.code;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveRoomCode(uid, code) {
+  if (!uid || !code) return;
+  try {
+    window.localStorage.setItem(ACTIVE_ROOM_KEY, JSON.stringify({ uid, code }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearActiveRoomCode(uid = null) {
+  try {
+    if (!uid) {
+      window.localStorage.removeItem(ACTIVE_ROOM_KEY);
+      return;
+    }
+    const raw = window.localStorage.getItem(ACTIVE_ROOM_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.uid === uid) {
+      window.localStorage.removeItem(ACTIVE_ROOM_KEY);
+    }
+  } catch {
+    // Ignore storage errors
   }
 }

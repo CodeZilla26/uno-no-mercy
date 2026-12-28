@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   extractUsernameFromEmail,
   fetchUserProfile,
@@ -6,6 +6,7 @@ import {
   logoutPlayer,
   subscribeToAuth,
   updateCloudAvatar,
+  updateUserActiveRoom,
 } from '../firebase/auth.js';
 import {
   PRESENCE_STATUS,
@@ -15,12 +16,16 @@ import {
   updatePresenceFields,
 } from '../firebase/presence.js';
 import {
+  RECONNECT_GRACE_PLAYING_MS,
+  RECONNECT_GRACE_WAITING_MS,
+  checkRejoinableRoom,
   claimRoomHost,
   createRoom,
   joinRoom,
   kickMemberFromRoom,
   leaveRoom,
-  removeMemberOnPageExit,
+  markMemberDisconnected,
+  markMemberReconnected,
   subscribeToRoom,
   updateMemberCoin,
   updateMemberReady,
@@ -36,11 +41,19 @@ import {
   returnRoomToLobby,
   startOnlineGameInRoom,
 } from '../firebase/onlineGame.js';
+import {
+  clearActiveRoomCode,
+  loadActiveRoomCode,
+  saveActiveRoomCode,
+} from '../utils/storage.js';
 import { sfx } from '../utils/sound.js';
+
+const HOST_FAILOVER_MS = 5_000;
 
 /**
  * Custom hook encapsulating Firebase Authentication, Realtime Presence,
- * Rooms (Bots & Friends), Live Invites, and Abandonment Handling.
+ * Rooms (up to 6 players, Bots & Friends), Live Invites, and
+ * Seamless Reconnection with Grace Period (iPhone / F5 / network drops).
  */
 export function useOnlineSession({ profile }) {
   const [onlineUser, setOnlineUser] = useState(null);
@@ -52,9 +65,11 @@ export function useOnlineSession({ profile }) {
   const [invitedUids, setInvitedUids] = useState(() => new Set());
   const [roomBusy, setRoomBusy] = useState(false);
   const [roomError, setRoomError] = useState('');
+  const [graceTickMs, setGraceTickMs] = useState(() => Date.now());
 
   const lastInviteCountRef = useRef(0);
   const leavingRoomRef = useRef(false);
+  const rejoinCheckedUidRef = useRef(null);
 
   const onlineUid = onlineUser?.uid || null;
   const onlineUsername = onlineUser?.username || '';
@@ -69,6 +84,17 @@ export function useOnlineSession({ profile }) {
   );
   const isOnlineHost = isOnlineMatch && activeRoom.hostUid === onlineUid;
 
+  const persistRoomForUser = useCallback((uid, code) => {
+    if (!uid) return;
+    if (code) {
+      saveActiveRoomCode(uid, code);
+      updateUserActiveRoom(uid, code);
+    } else {
+      clearActiveRoomCode(uid);
+      updateUserActiveRoom(uid, null);
+    }
+  }, []);
+
   const markRecentlyInvited = useCallback((targetUid) => {
     setInvitedUids((prev) => new Set([...prev, targetUid]));
     setTimeout(() => {
@@ -81,12 +107,13 @@ export function useOnlineSession({ profile }) {
     }, 4500);
   }, []);
 
-  // 1. Firebase Auth persistence across reloads / APK restarts
+  // 1. Firebase Auth persistence across reloads / APK restarts / iOS Safari wakes
   useEffect(() => {
     let active = true;
     const unsubscribe = subscribeToAuth(async (fbUser) => {
       if (!active) return;
       if (!fbUser) {
+        rejoinCheckedUidRef.current = null;
         setOnlineUser(null);
         setOnlinePlayers([]);
         setAuthLoading(false);
@@ -109,6 +136,7 @@ export function useOnlineSession({ profile }) {
             extractUsernameFromEmail(fbUser.email) ||
             'Jugador',
           avatar: '🔥',
+          activeRoomCode: null,
           stats: { gamesPlayed: 0, wins: 0 },
         });
       } finally {
@@ -121,6 +149,35 @@ export function useOnlineSession({ profile }) {
       unsubscribe();
     };
   }, []);
+
+  // 1b. Automatic Reconnection after F5 refresh or iPhone Safari background reload
+  useEffect(() => {
+    if (!onlineUid || activeRoomCode) return undefined;
+    if (rejoinCheckedUidRef.current === onlineUid) return undefined;
+    rejoinCheckedUidRef.current = onlineUid;
+
+    const candidateCode =
+      onlineUser?.activeRoomCode || loadActiveRoomCode(onlineUid);
+    if (!candidateCode) return undefined;
+
+    let cancelled = false;
+    checkRejoinableRoom(candidateCode, onlineUid)
+      .then((validCode) => {
+        if (cancelled) return;
+        if (validCode) {
+          leavingRoomRef.current = false;
+          setActiveRoomCode(validCode);
+          saveActiveRoomCode(onlineUid, validCode);
+        } else {
+          persistRoomForUser(onlineUid, null);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [onlineUid, onlineUser?.activeRoomCode, activeRoomCode, persistRoomForUser]);
 
   // 2. Realtime Presence + Online Players + Incoming Invites
   useEffect(() => {
@@ -161,6 +218,7 @@ export function useOnlineSession({ profile }) {
         setActiveRoom(null);
         setActiveRoomCode(null);
         setInvitedUids(new Set());
+        persistRoomForUser(onlineUid, null);
         return;
       }
       setActiveRoom(roomData);
@@ -179,60 +237,140 @@ export function useOnlineSession({ profile }) {
     });
 
     return () => unsubRoom();
-  }, [activeRoomCode, onlineUid]);
+  }, [activeRoomCode, onlineUid, persistRoomForUser]);
 
-  // 4. Auto-claim Host & detect abandoned rivals (close app / F5)
+  // 3b. Run a 1-second ticker ONLY while someone in the room is temporarily disconnected
+  const hasDisconnectedMember = useMemo(
+    () => (activeRoom?.membersList || []).some((m) => m.connected === false),
+    [activeRoom]
+  );
+
+  useEffect(() => {
+    if (!hasDisconnectedMember) return undefined;
+    const t = setInterval(() => setGraceTickMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [hasDisconnectedMember]);
+
+  // Compute remaining grace seconds for each temporarily disconnected member
+  const disconnectedTimers = useMemo(() => {
+    const map = {};
+    if (!activeRoom) return map;
+    const graceMs =
+      activeRoom.status === 'playing'
+        ? RECONNECT_GRACE_PLAYING_MS
+        : RECONNECT_GRACE_WAITING_MS;
+    const now = graceTickMs;
+
+    for (const m of activeRoom.membersList || []) {
+      if (m.connected === false) {
+        const startedAt = m.disconnectedAt || now;
+        const elapsed = Math.max(0, now - startedAt);
+        const remainingSec = Math.max(0, Math.ceil((graceMs - elapsed) / 1000));
+        map[m.uid] = { remainingSec, elapsed, graceMs };
+      }
+    }
+    return map;
+  }, [activeRoom, graceTickMs]);
+
+  // 4. Host failover + Grace-Period Abandonment Enforcement
   useEffect(() => {
     if (!activeRoom || !onlineUid) return;
 
     const membersMap = activeRoom.members || {};
     const membersList = activeRoom.membersList || [];
-    const onlineByUid = new Map(onlinePlayers.map((p) => [p.uid, p]));
+    const connectedMembers = membersList.filter((m) => m.connected !== false);
+    const iAmFirstConnected =
+      connectedMembers.length > 0 && connectedMembers[0].uid === onlineUid;
+
+    // 4a. Transfer Host if current host left or has been disconnected >= 5s
+    const hostMember = activeRoom.hostUid ? membersMap[activeRoom.hostUid] : null;
+    const hostDisconnectedElapsed =
+      hostMember && hostMember.connected === false
+        ? Math.max(0, graceTickMs - (hostMember.disconnectedAt || graceTickMs))
+        : 0;
 
     if (
-      activeRoom.hostUid &&
-      !membersMap[activeRoom.hostUid] &&
-      membersList.length > 0 &&
-      membersList[0].uid === onlineUid
+      iAmFirstConnected &&
+      activeRoom.hostUid !== onlineUid &&
+      (!hostMember || hostDisconnectedElapsed >= HOST_FAILOVER_MS)
     ) {
       claimRoomHost(activeRoom.code, onlineUid);
     }
 
+    // 4b. During active match:
+    // - If a human member vanished from `members` (clicked "Salir de la sala"), forfeit immediately.
+    // - If a human member is temporarily disconnected (`connected === false`), wait full 60s grace!
     if (
       activeRoom.status === 'playing' &&
       activeRoom.gameState &&
       activeRoom.gameState.phase !== 'game_over'
     ) {
-      const missingHuman = activeRoom.gameState.players.find((p) => {
-        if (p.isBot || p.eliminated || p.id === onlineUid) return false;
-        if (!membersMap[p.id]) return true;
-        const presence = onlineByUid.get(p.id);
-        return Boolean(
-          presence &&
-            presence.status === PRESENCE_STATUS.AVAILABLE &&
-            presence.roomCode !== activeRoom.code
-        );
-      });
-      if (missingHuman) {
-        if (membersMap[missingHuman.id]) {
-          kickMemberFromRoom(activeRoom.code, missingHuman.id).catch(() => {});
+      for (const p of activeRoom.gameState.players) {
+        if (p.isBot || p.eliminated || p.id === onlineUid) continue;
+
+        const memberEntry = membersMap[p.id];
+        if (!memberEntry) {
+          forfeitAbandonedPlayer(activeRoom.code, p.id).catch(() => {});
+          break;
         }
-        forfeitAbandonedPlayer(activeRoom.code, missingHuman.id).catch(() => {});
+
+        if (memberEntry.connected === false && iAmFirstConnected) {
+          const timer = disconnectedTimers[p.id];
+          if (timer && timer.remainingSec <= 0) {
+            kickMemberFromRoom(activeRoom.code, p.id).catch(() => {});
+            forfeitAbandonedPlayer(activeRoom.code, p.id).catch(() => {});
+            break;
+          }
+        }
       }
     }
-  }, [activeRoom, onlineUid, onlinePlayers]);
 
-  // 5. Fast page-exit cleanup without cancelling Firebase onDisconnect
+    // 4c. During waiting lobby: clean up members disconnected longer than 2 min grace
+    if (activeRoom.status === 'waiting' && iAmFirstConnected) {
+      for (const m of membersList) {
+        if (m.uid === onlineUid || m.connected !== false) continue;
+        const timer = disconnectedTimers[m.uid];
+        if (timer && timer.remainingSec <= 0) {
+          kickMemberFromRoom(activeRoom.code, m.uid).catch(() => {});
+          break;
+        }
+      }
+    }
+  }, [activeRoom, onlineUid, graceTickMs, disconnectedTimers]);
+
+  // 5. iOS Safari / Mobile Background & Refresh: mark disconnected (NOT removed) + auto-restore on return
   useEffect(() => {
     if (!activeRoomCode || !onlineUid) return undefined;
-    const handlePageExit = () => {
-      removeMemberOnPageExit(activeRoomCode, onlineUid);
+
+    const handlePageHide = () => {
+      if (!leavingRoomRef.current) {
+        markMemberDisconnected(activeRoomCode, onlineUid);
+      }
     };
-    window.addEventListener('pagehide', handlePageExit);
-    window.addEventListener('beforeunload', handlePageExit);
+
+    const handleVisibilityChange = () => {
+      if (leavingRoomRef.current) return;
+      if (document.visibilityState === 'hidden') {
+        markMemberDisconnected(activeRoomCode, onlineUid);
+      } else if (document.visibilityState === 'visible') {
+        markMemberReconnected(activeRoomCode, onlineUid);
+      }
+    };
+
+    const handlePageShow = () => {
+      if (!leavingRoomRef.current) {
+        markMemberReconnected(activeRoomCode, onlineUid);
+      }
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
-      window.removeEventListener('pagehide', handlePageExit);
-      window.removeEventListener('beforeunload', handlePageExit);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [activeRoomCode, onlineUid]);
 
@@ -253,6 +391,7 @@ export function useOnlineSession({ profile }) {
   // ==================== ACTIONS ====================
 
   const handleAuthSuccess = (cloudProfile) => {
+    rejoinCheckedUidRef.current = null;
     setOnlineUser(cloudProfile);
     setRoomError('');
   };
@@ -280,7 +419,9 @@ export function useOnlineSession({ profile }) {
   const logoutOnline = async () => {
     const codeToLeave = activeRoomCode;
     const wasPlaying = isOnlineMatch;
+    const uidToClear = onlineUser?.uid;
     leavingRoomRef.current = true;
+    rejoinCheckedUidRef.current = null;
     setActiveRoomCode(null);
     setActiveRoom(null);
     setIncomingInvites([]);
@@ -288,14 +429,17 @@ export function useOnlineSession({ profile }) {
     setRoomError('');
 
     try {
-      if (codeToLeave && onlineUser?.uid) {
-        if (wasPlaying) {
-          await forfeitAbandonedPlayer(codeToLeave, onlineUser.uid).catch(() => {});
-        }
-        await leaveRoom(codeToLeave, onlineUser.uid).catch(() => {});
+      if (uidToClear) {
+        persistRoomForUser(uidToClear, null);
       }
-      if (onlineUser?.uid) {
-        await goOfflineNow(onlineUser.uid);
+      if (codeToLeave && uidToClear) {
+        if (wasPlaying) {
+          await forfeitAbandonedPlayer(codeToLeave, uidToClear).catch(() => {});
+        }
+        await leaveRoom(codeToLeave, uidToClear).catch(() => {});
+      }
+      if (uidToClear) {
+        await goOfflineNow(uidToClear);
       }
       await logoutPlayer().catch(() => {});
     } finally {
@@ -319,6 +463,7 @@ export function useOnlineSession({ profile }) {
       });
       setInvitedUids(new Set());
       setActiveRoomCode(code);
+      persistRoomForUser(onlineUser.uid, code);
       return true;
     } catch (err) {
       sfx.danger();
@@ -338,6 +483,7 @@ export function useOnlineSession({ profile }) {
       const code = await joinRoom(codeInput, onlineUser, profile.humanCoinSide);
       setInvitedUids(new Set());
       setActiveRoomCode(code);
+      persistRoomForUser(onlineUser.uid, code);
       return true;
     } catch (err) {
       sfx.danger();
@@ -365,6 +511,7 @@ export function useOnlineSession({ profile }) {
       await sendRoomInvite({ fromUser: onlineUser, toUid: targetUid, roomCode: code });
       markRecentlyInvited(targetUid);
       setActiveRoomCode(code);
+      persistRoomForUser(onlineUser.uid, code);
       return true;
     } catch (err) {
       sfx.danger();
@@ -405,6 +552,7 @@ export function useOnlineSession({ profile }) {
       const code = await joinRoom(invite.roomCode, onlineUser, profile.humanCoinSide);
       setInvitedUids(new Set());
       setActiveRoomCode(code);
+      persistRoomForUser(onlineUser.uid, code);
     } catch (err) {
       sfx.danger();
       setRoomError(err.message || 'La sala ya no está disponible.');
@@ -425,6 +573,9 @@ export function useOnlineSession({ profile }) {
     setActiveRoomCode(null);
     setActiveRoom(null);
     setInvitedUids(new Set());
+    if (onlineUser?.uid) {
+      persistRoomForUser(onlineUser.uid, null);
+    }
 
     try {
       if (codeToLeave && onlineUser?.uid) {
@@ -463,6 +614,7 @@ export function useOnlineSession({ profile }) {
     activeRoom,
     isOnlineMatch,
     isOnlineHost,
+    disconnectedTimers,
     incomingInvites,
     invitedUids,
     roomBusy,

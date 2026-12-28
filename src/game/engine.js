@@ -283,7 +283,7 @@ export function createInitialGameState({
       },
     }));
   } else {
-    const clampedBots = Math.max(1, Math.min(3, botCount));
+    const clampedBots = Math.max(1, Math.min(5, botCount));
     players = [
       {
         id: 'human',

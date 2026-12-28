@@ -5,6 +5,7 @@ export default function OpponentSeat({
   player,
   isCurrentTurn,
   isUnoVulnerable,
+  reconnectSeconds = null,
   onCatchUno,
 }) {
   const count = player.hand.length;
@@ -14,6 +15,7 @@ export default function OpponentSeat({
 
   const coinSide = player.coin?.side;
   const coinUsed = Boolean(player.coin?.used);
+  const isReconnecting = !player.eliminated && reconnectSeconds !== null;
 
   // SVG Ring progress math
   const radius = 20;
@@ -27,6 +29,7 @@ export default function OpponentSeat({
         isCurrentTurn ? 'is-active-turn' : '',
         player.eliminated ? 'is-eliminated' : '',
         isUnoVulnerable ? 'is-vulnerable' : '',
+        isReconnecting ? 'is-reconnecting' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -47,7 +50,11 @@ export default function OpponentSeat({
             )}
           </svg>
           <span className="pod-avatar-emoji">
-            {player.eliminated ? '☠️' : player.avatar || (player.isBot ? '🤖' : '🔥')}
+            {player.eliminated
+              ? '☠️'
+              : isReconnecting
+                ? '📡'
+                : player.avatar || (player.isBot ? '🤖' : '🔥')}
           </span>
           {!player.eliminated && (
             <span className={`pod-count-badge ${dangerLevel}`}>{count}</span>
@@ -57,7 +64,9 @@ export default function OpponentSeat({
         <div className="pod-info">
           <div className="pod-name">
             <span>{player.name}</span>
-            {isCurrentTurn && !player.eliminated && <span className="turn-dot" />}
+            {isCurrentTurn && !player.eliminated && !isReconnecting && (
+              <span className="turn-dot" />
+            )}
           </div>
 
           <div className="pod-sub-row">
@@ -66,10 +75,12 @@ export default function OpponentSeat({
                 ? 'ABANDONÓ'
                 : player.eliminated
                   ? 'ELIMINADO'
-                  : `${count}/${MERCY_LIMIT}`}
+                  : isReconnecting
+                    ? `📡 ${reconnectSeconds}s`
+                    : `${count}/${MERCY_LIMIT}`}
             </span>
 
-            {coinSide && !player.eliminated && (
+            {coinSide && !player.eliminated && !isReconnecting && (
               <span
                 className={`pod-coin-tag ${
                   coinSide === COIN_SIDES.MERCY ? 'mercy' : 'no-mercy'

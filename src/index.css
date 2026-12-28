@@ -4888,3 +4888,113 @@ textarea {
   gap: 8px;
   margin-top: 2px;
 }
+
+
+/* ==================== 6-PLAYER SUPPORT & RECONNECT GRACE INDICATORS ==================== */
+.opponent-pod.is-reconnecting {
+  border-color: rgba(251, 191, 36, 0.72);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+  opacity: 0.88;
+}
+
+.opponent-pod.is-reconnecting .pod-limit-text {
+  color: #fde68a;
+  font-weight: 800;
+}
+
+.room-seat-card.is-reconnecting {
+  border-color: rgba(251, 191, 36, 0.55);
+  opacity: 0.88;
+}
+
+.seat-ready-bar.reconnecting {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+/* 4-5 opponents (5-6 total players): compact responsive pods */
+.opponents-strip.count-4,
+.opponents-strip.count-5 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.opponents-strip.count-4 .opponent-pod,
+.opponents-strip.count-5 .opponent-pod {
+  max-width: none;
+  padding: 6px 8px;
+  border-radius: 13px;
+}
+
+.opponents-strip.count-4 .pod-avatar-ring,
+.opponents-strip.count-5 .pod-avatar-ring {
+  width: 36px;
+  height: 36px;
+}
+
+.opponents-strip.count-4 .pod-avatar-emoji,
+.opponents-strip.count-5 .pod-avatar-emoji {
+  font-size: 0.98rem;
+}
+
+.opponents-strip.count-4 .pod-count-badge,
+.opponents-strip.count-5 .pod-count-badge {
+  min-width: 17px;
+  height: 17px;
+  font-size: 0.64rem;
+  padding: 0 4px;
+}
+
+.opponents-strip.count-4 .pod-name,
+.opponents-strip.count-5 .pod-name {
+  font-size: 0.76rem;
+}
+
+.opponents-strip.count-4 .pod-limit-text,
+.opponents-strip.count-5 .pod-limit-text {
+  font-size: 0.66rem;
+}
+
+@media (max-width: 600px) {
+  .opponents-strip.count-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .opponents-strip.count-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .opponents-strip.count-5 .opponent-pod {
+    padding: 5px 6px;
+  }
+
+  .opponents-strip.count-5 .pod-top-row {
+    gap: 5px;
+  }
+
+  .opponents-strip.count-5 .pod-avatar-ring {
+    width: 32px;
+    height: 32px;
+  }
+
+  .opponents-strip.count-5 .pod-name {
+    font-size: 0.7rem;
+  }
+}
+
+/* 6 seats inside RoomLobbyModal: clean grid without bloating modal height */
+.room-lobby-modal .room-seats-grid {
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.swap-targets {
+  max-height: 50dvh;
+  overflow-y: auto;
+}

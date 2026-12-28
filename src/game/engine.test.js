@@ -26,6 +26,7 @@ import {
   hydrateGameState,
   serializeGameState,
 } from '../firebase/onlineGame.js';
+import { MAX_ROOM_PLAYERS } from '../firebase/rooms.js';
 
 function makeControlledState({
   botCount = 1,
@@ -508,5 +509,35 @@ describe('UNO No Mercy Game Engine (Base + Expansion + Coins)', () => {
     expect(after3p.players[0].eliminated).toBe(true);
     expect(after3p.players[0].abandoned).toBe(true);
     expect(after3p.currentPlayerIndex).toBe(1); // Advances cleanly to Bob
+  });
+
+  it('supports up to 6 players cleanly (bots + humans) with full hand dealing and Card 0 rotation', () => {
+    expect(MAX_ROOM_PLAYERS).toBe(6);
+
+    const state6 = createInitialGameState({
+      botCount: 5,
+      includeExpansion: true,
+    });
+    expect(state6.players.length).toBe(6);
+    expect(state6.players.every((p) => p.hand.length === 7)).toBe(true);
+
+    // Card 0 rotates all 6 hands clockwise
+    const zeroRed = createCard({ color: 'red', type: CARD_TYPES.NUMBER, value: 0 });
+    const markers = Array.from({ length: 6 }, (_, i) =>
+      createCard({ color: 'blue', type: CARD_TYPES.NUMBER, value: (i % 6) + 1 })
+    );
+    state6.discardPile = [createCard({ color: 'red', type: CARD_TYPES.NUMBER, value: 5 })];
+    state6.activeColor = 'red';
+    state6.currentPlayerIndex = 0;
+    state6.players[0].hand = [zeroRed, markers[0]];
+    for (let i = 1; i < 6; i++) {
+      state6.players[i].hand = [markers[i]];
+    }
+
+    const rotated = playCard(state6, 'human', zeroRed.id);
+    expect(rotated.players[0].hand.map((c) => c.id)).toEqual([markers[5].id]);
+    for (let i = 1; i < 6; i++) {
+      expect(rotated.players[i].hand.map((c) => c.id)).toEqual([markers[i - 1].id]);
+    }
   });
 });

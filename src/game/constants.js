@@ -45,7 +45,13 @@ export const CARD_TYPES = {
   WILD_SUDDEN_DEATH: 'wild_sudden_death',
 };
 
-export const BOT_NAMES = ['Bot Némesis', 'Bot Caos', 'Bot Relámpago'];
+export const BOT_NAMES = [
+  'Bot Némesis',
+  'Bot Caos',
+  'Bot Relámpago',
+  'Bot Furia',
+  'Bot Sombra',
+];
 
 /**
  * Returns true if a card counts as an Action or Wild card (used by Wild Final Attack).

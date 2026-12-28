@@ -14,6 +14,7 @@ export default function RoomLobbyModal({
   myUser,
   onlinePlayers,
   invitedUids,
+  disconnectedTimers = {},
   unreadChatCount = 0,
   onOpenChat,
   onToggleReady,
@@ -216,12 +217,14 @@ export default function RoomLobbyModal({
           {members.map((m) => {
             const memberIsHost = m.uid === room.hostUid;
             const isMe = m.uid === myUser?.uid;
+            const disconnectTimer = disconnectedTimers[m.uid] || null;
+            const isReconnecting = m.connected === false && Boolean(disconnectTimer);
             return (
               <div
                 key={m.uid}
                 className={`room-seat-card filled ${m.ready ? 'is-ready' : ''} ${
                   isMe ? 'is-me' : ''
-                }`}
+                } ${isReconnecting ? 'is-reconnecting' : ''}`}
               >
                 <div className="seat-top">
                   <span className="seat-avatar">{m.avatar || '🔥'}</span>
@@ -253,12 +256,22 @@ export default function RoomLobbyModal({
                   )}
                 </div>
 
-                <div className={`seat-ready-bar ${m.ready ? 'ready' : 'waiting'}`}>
-                  {memberIsHost
-                    ? '👑 Anfitrión listo'
-                    : m.ready
-                      ? '✅ Listo para jugar'
-                      : '⏳ Esperando...'}
+                <div
+                  className={`seat-ready-bar ${
+                    isReconnecting
+                      ? 'reconnecting'
+                      : m.ready
+                        ? 'ready'
+                        : 'waiting'
+                  }`}
+                >
+                  {isReconnecting
+                    ? `📡 Reconectando... (${disconnectTimer.remainingSec}s)`
+                    : memberIsHost
+                      ? '👑 Anfitrión listo'
+                      : m.ready
+                        ? '✅ Listo para jugar'
+                        : '⏳ Esperando...'}
                 </div>
               </div>
             );
@@ -384,7 +397,7 @@ export default function RoomLobbyModal({
               <div className="room-setting-line">
                 <span>Bots en mesa</span>
                 <div className="mini-toggle">
-                  {[0, 1, 2, 3]
+                  {[0, 1, 2, 3, 4, 5]
                     .filter((n) => n <= maxBotsAllowed)
                     .map((n) => (
                       <button

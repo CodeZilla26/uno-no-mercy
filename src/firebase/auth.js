@@ -212,6 +212,7 @@ export async function fetchUserProfile(uid, fallbackName = '', email = '') {
       username,
       usernameLower: normalizeUsername(username),
       avatar: data.avatar || '🔥',
+      activeRoomCode: data.activeRoomCode || null,
       stats: {
         gamesPlayed: data.stats?.gamesPlayed || 0,
         wins: data.stats?.wins || 0,
@@ -233,12 +234,20 @@ export async function fetchUserProfile(uid, fallbackName = '', email = '') {
     username: resolvedFallback,
     usernameLower: fresh.usernameLower,
     avatar: '🔥',
+    activeRoomCode: null,
     stats: { gamesPlayed: 0, wins: 0 },
   };
 }
 
 export async function updateCloudAvatar(uid, avatar) {
   await update(ref(db, `users/${uid}`), { avatar });
+}
+
+export async function updateUserActiveRoom(uid, roomCode) {
+  if (!uid) return;
+  await update(ref(db, `users/${uid}`), {
+    activeRoomCode: roomCode || null,
+  }).catch(() => {});
 }
 
 export async function incrementCloudStats(uid, { won = false } = {}) {

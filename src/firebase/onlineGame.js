@@ -1,5 +1,6 @@
 import { push, ref, runTransaction, set, update } from 'firebase/database';
 import { db } from './config.js';
+import { MAX_ROOM_PLAYERS } from './rooms.js';
 import { BOT_NAMES, COIN_SIDES } from '../game/constants.js';
 import {
   createInitialGameState,
@@ -111,7 +112,7 @@ export async function startOnlineGameInRoom(room) {
     coinSide: m.coinSide || COIN_SIDES.MERCY,
   }));
 
-  const maxBots = Math.max(0, 4 - humanPlayers.length);
+  const maxBots = Math.max(0, MAX_ROOM_PLAYERS - humanPlayers.length);
   const botCount = Math.min(room.settings?.botFill || 0, maxBots);
 
   const botPlayers = Array.from({ length: botCount }, (_, i) => ({

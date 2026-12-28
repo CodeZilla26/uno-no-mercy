@@ -199,6 +199,7 @@ export default function App() {
           isOnlineHost={online.isOnlineHost}
           roomCode={onlineRoomCode}
           roomInteraction={online.activeRoom?.interaction || null}
+          disconnectedTimers={online.disconnectedTimers}
           onSendInteraction={handleSendRoomInteraction}
           unreadChatCount={unreadChatCount}
           onOpenChat={handleOpenRoomChat}
@@ -234,6 +235,7 @@ export default function App() {
               myUser={online.onlineUser}
               onlinePlayers={online.onlinePlayers}
               invitedUids={online.invitedUids}
+              disconnectedTimers={online.disconnectedTimers}
               unreadChatCount={unreadChatCount}
               onOpenChat={handleOpenRoomChat}
               onToggleReady={online.toggleRoomReady}
