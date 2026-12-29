@@ -11,8 +11,46 @@ export default function HandCarousel({
   onCardTap,
 }) {
   const scrollRef = useRef(null);
+  const knownCardIdsRef = useRef(null);
+  const freshTimerRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [freshCardIds, setFreshCardIds] = useState(() => new Set());
+
+  // Animate newly drawn cards sliding into the hand
+  useEffect(() => {
+    const currentIds = new Set(cards.map((c) => c.id));
+    if (knownCardIdsRef.current === null) {
+      knownCardIdsRef.current = currentIds;
+      return undefined;
+    }
+
+    const added = [];
+    for (const id of currentIds) {
+      if (!knownCardIdsRef.current.has(id)) {
+        added.push(id);
+      }
+    }
+    knownCardIdsRef.current = currentIds;
+
+    if (added.length === 0) return undefined;
+
+    const showT = setTimeout(() => {
+      setFreshCardIds(new Set(added));
+      if (freshTimerRef.current) clearTimeout(freshTimerRef.current);
+      freshTimerRef.current = setTimeout(() => {
+        setFreshCardIds(new Set());
+      }, 480);
+    }, 0);
+
+    return () => clearTimeout(showT);
+  }, [cards]);
+
+  useEffect(() => {
+    return () => {
+      if (freshTimerRef.current) clearTimeout(freshTimerRef.current);
+    };
+  }, []);
 
   const updateScrollEdges = useCallback(() => {
     const el = scrollRef.current;
@@ -58,11 +96,16 @@ export default function HandCarousel({
   const handleWheel = (e) => {
     const el = scrollRef.current;
     if (!el) return;
-    // Allow normal vertical mouse wheel to scroll the hand horizontally
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) {
       el.scrollLeft += e.deltaY;
     }
   };
+
+  // Continuous curved fan geometry for any hand size (2 to 24+ cards) without snapping flat
+  const count = cards.length;
+  const maxAngle = count <= 1 ? 0 : Math.min(10, (count - 1) * 1.6);
+  const maxArcY = count <= 1 ? 0 : Math.min(11, (count - 1) * 1.6);
+  const mid = (count - 1) / 2;
 
   return (
     <div className="hand-carousel-shell">
@@ -91,22 +134,39 @@ export default function HandCarousel({
 
       <div
         ref={scrollRef}
-        className="apk-hand-carousel"
+        className={`apk-hand-carousel ${maxAngle > 0 ? 'has-fan' : ''}`}
         onWheel={handleWheel}
       >
         <div className="apk-hand-track">
-          {cards.map((card) => {
+          {cards.map((card, idx) => {
             const playable = isMyTurn && canPlayCardFn(card, activeGame);
             const isSelected = selectedCardId === card.id;
+            const isFresh = freshCardIds.has(card.id);
             const boostLabel =
               effectiveArmedNoMercy && card.drawValue > 0 && playable
                 ? `×2→+${card.drawValue * 2}`
                 : null;
 
+            const norm = count > 1 ? (idx - mid) / Math.max(mid, 1) : 0;
+            const fanRot = (norm * maxAngle).toFixed(2);
+            const fanY = (norm * norm * maxArcY).toFixed(2);
+
             return (
               <div
                 key={card.id}
-                className={`apk-hand-slot ${isSelected ? 'is-selected' : ''}`}
+                className={[
+                  'apk-hand-slot',
+                  isSelected ? 'is-selected' : '',
+                  playable ? 'is-playable-slot' : '',
+                  isMyTurn && !playable ? 'is-dim-slot' : '',
+                  isFresh ? 'is-newly-drawn' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{
+                  '--fan-rot': `${fanRot}deg`,
+                  '--fan-y': `${fanY}px`,
+                }}
               >
                 <UnoCard
                   card={card}

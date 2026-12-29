@@ -90,6 +90,7 @@ export function hydrateGameState(raw) {
     currentPlayerIndex: Number(raw.currentPlayerIndex || 0),
     direction: raw.direction === -1 ? -1 : 1,
     turnCount: Number(raw.turnCount || 1),
+    lastPlayedById: raw.lastPlayedById || null,
     lastRoulette,
     lastFinalAttack,
   };

@@ -4,8 +4,10 @@ import { COIN_SIDES, MERCY_LIMIT } from '../game/constants.js';
 export default function OpponentSeat({
   player,
   isCurrentTurn,
+  isGameOver = false,
   isUnoVulnerable,
   reconnectSeconds = null,
+  seatSlot = 'seat-top',
   onCatchUno,
 }) {
   const count = player.hand.length;
@@ -16,6 +18,16 @@ export default function OpponentSeat({
   const coinSide = player.coin?.side;
   const coinUsed = Boolean(player.coin?.used);
   const isReconnecting = !player.eliminated && reconnectSeconds !== null;
+  const isWaitingTurn =
+    !isGameOver && !player.eliminated && !isCurrentTurn && !isUnoVulnerable && !isReconnecting;
+  const isSideSeat =
+    seatSlot === 'seat-mid-left' ||
+    seatSlot === 'seat-mid-right' ||
+    seatSlot === 'seat-bot-left' ||
+    seatSlot === 'seat-bot-right';
+
+  // Visual mini-fan of card backs (1..7 cards represented cleanly)
+  const fanCount = player.eliminated ? 0 : Math.min(7, Math.max(0, count));
 
   // SVG Ring progress math
   const radius = 20;
@@ -26,14 +38,29 @@ export default function OpponentSeat({
     <div
       className={[
         'opponent-pod',
-        isCurrentTurn ? 'is-active-turn' : '',
+        seatSlot,
+        isSideSeat ? 'is-side-seat' : 'is-top-seat',
+        isCurrentTurn && !player.eliminated ? 'is-active-turn' : '',
+        isWaitingTurn ? 'is-waiting-turn' : '',
         player.eliminated ? 'is-eliminated' : '',
         isUnoVulnerable ? 'is-vulnerable' : '',
         isReconnecting ? 'is-reconnecting' : '',
+        dangerLevel === 'critical' && !player.eliminated ? 'is-danger-hand' : '',
       ]
         .filter(Boolean)
         .join(' ')}
     >
+      {isCurrentTurn && !player.eliminated && !isReconnecting && (
+        <div className="pod-turn-badge" aria-label="Turno actual">
+          <span>⚡ TURNO</span>
+          <span className="thinking-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+      )}
+
       <div className="pod-top-row">
         <div className="pod-avatar-ring" title={`Cartas: ${count}/${MERCY_LIMIT}`}>
           <svg viewBox="0 0 48 48" className="ring-svg" aria-hidden="true">
@@ -64,9 +91,6 @@ export default function OpponentSeat({
         <div className="pod-info">
           <div className="pod-name">
             <span>{player.name}</span>
-            {isCurrentTurn && !player.eliminated && !isReconnecting && (
-              <span className="turn-dot" />
-            )}
           </div>
 
           <div className="pod-sub-row">
@@ -103,6 +127,28 @@ export default function OpponentSeat({
               <span className="badge badge-uno mini">UNO</span>
             )}
           </div>
+
+          {fanCount > 0 && !isReconnecting && (
+            <div
+              className={`pod-card-fan ${dangerLevel}`}
+              aria-hidden="true"
+            >
+              {Array.from({ length: fanCount }).map((_, idx) => {
+                const center = (fanCount - 1) / 2;
+                const deg = (idx - center) * (fanCount > 4 ? 7 : 10);
+                const lift = Math.abs(idx - center) * 0.9;
+                return (
+                  <span
+                    key={idx}
+                    className="pod-fan-card"
+                    style={{
+                      transform: `rotate(${deg}deg) translateY(${lift}px)`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -112,7 +158,7 @@ export default function OpponentSeat({
           className="btn-catch-uno pod-catch-btn"
           onClick={onCatchUno}
         >
-          🚨 ¡ATRAPAR UNO! (+2)
+          🚨 ¡UNO! +2
         </button>
       )}
     </div>

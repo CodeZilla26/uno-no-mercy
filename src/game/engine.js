@@ -361,6 +361,7 @@ export function createInitialGameState({
     turnCount: 1,
     lastRoulette: null,
     lastFinalAttack: null,
+    lastPlayedById: null,
     banner: {
       id: 1,
       title: includeExpansion ? '¡NO MERCY + EXPANSIÓN!' : '¡QUE COMIENCE NO MERCY!',
@@ -970,6 +971,7 @@ export function playCard(prevState, playerId, cardId, options = null) {
   const actor = state.players[actorIndex];
   const [playedCard] = actor.hand.splice(cardIdx, 1);
   state.discardPile.push(playedCard);
+  state.lastPlayedById = actor.id;
   state.hasDrawnThisTurn = false;
   state.lastRoulette = null;
   state.lastFinalAttack = null;

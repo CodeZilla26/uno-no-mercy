@@ -32,6 +32,7 @@ import UnoCard from './UnoCard.jsx';
 import OpponentSeat from './OpponentSeat.jsx';
 import HandCarousel from './HandCarousel.jsx';
 import ScreenEffectOverlay from './ScreenEffectOverlay.jsx';
+import EpicCinematicOverlay from './EpicCinematicOverlay.jsx';
 import ColorPickerModal from './ColorPickerModal.jsx';
 import SwapPlayerModal from './SwapPlayerModal.jsx';
 import RouletteModal from './RouletteModal.jsx';
@@ -41,6 +42,147 @@ import RulesModal from './RulesModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
 
 const COLOR_ORDER = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
+
+// Maps 1..5 opponents (2..6 total players) in true clockwise order around the table
+// starting from the bottom (You at 6 o'clock -> Left -> Top-Left -> Top -> Top-Right -> Right)
+const TABLE_SEAT_LAYOUTS = {
+  1: ['seat-top'],
+  2: ['seat-top-left', 'seat-top-right'],
+  3: ['seat-mid-left', 'seat-top', 'seat-mid-right'],
+  4: ['seat-mid-left', 'seat-top-left', 'seat-top-right', 'seat-mid-right'],
+  5: ['seat-bot-left', 'seat-top-left', 'seat-top', 'seat-top-right', 'seat-bot-right'],
+};
+
+// Exact launch vector per physical table seat so every played card flies from who threw it
+const SEAT_FLIGHT_ORIGINS = {
+  self: { '--flight-x': '0px', '--flight-y': '118px', '--flight-rot': '-8deg' },
+  'seat-top': { '--flight-x': '0px', '--flight-y': '-95px', '--flight-rot': '12deg' },
+  'seat-top-left': { '--flight-x': '-125px', '--flight-y': '-78px', '--flight-rot': '-22deg' },
+  'seat-top-right': { '--flight-x': '125px', '--flight-y': '-78px', '--flight-rot': '22deg' },
+  'seat-mid-left': { '--flight-x': '-145px', '--flight-y': '0px', '--flight-rot': '-24deg' },
+  'seat-mid-right': { '--flight-x': '145px', '--flight-y': '0px', '--flight-rot': '24deg' },
+  'seat-bot-left': { '--flight-x': '-135px', '--flight-y': '68px', '--flight-rot': '-18deg' },
+  'seat-bot-right': { '--flight-x': '135px', '--flight-y': '68px', '--flight-rot': '18deg' },
+};
+
+/**
+ * Maps major table banners to short (~1s) non-blocking cinematics (3D coin flip or epic card flash).
+ */
+function classifyBannerCinematic(banner) {
+  if (!banner || banner.id === 1 || !banner.title) return null;
+  const title = banner.title;
+  const upper = title.toUpperCase();
+
+  if (upper.includes('SE SALVÓ CON MERCY') || upper.includes('FICHA MERCY ACTIVADA')) {
+    return {
+      id: banner.id,
+      kind: 'coin_mercy',
+      title: '¡FICHA MERCY!',
+      subtitle: banner.subtitle || 'Mano renovada a 7 cartas',
+      tone: 'special',
+      durationMs: 1120,
+    };
+  }
+  if (upper.includes('×2')) {
+    return {
+      id: banner.id,
+      kind: 'coin_nomercy',
+      title: '¡NO MERCY ×2!',
+      subtitle: title,
+      tone: 'danger',
+      durationMs: 1120,
+    };
+  }
+  if (upper.includes('COMODÍN +10')) {
+    return {
+      id: banner.id,
+      kind: 'epic_draw10',
+      icon: '+10',
+      title: '¡COMODÍN +10!',
+      subtitle: banner.subtitle,
+      tone: 'danger',
+      durationMs: 1020,
+    };
+  }
+  if (upper.includes('REVERSA +8')) {
+    return {
+      id: banner.id,
+      kind: 'epic_rev8',
+      icon: '⇄+8',
+      title: '¡REVERSA +8!',
+      subtitle: banner.subtitle,
+      tone: 'danger',
+      durationMs: 1020,
+    };
+  }
+  if (upper.includes('ATAQUE FINAL')) {
+    return {
+      id: banner.id,
+      kind: 'epic_final_attack',
+      icon: '⚔️',
+      title: upper.includes('MASIVO') ? '¡ATAQUE FINAL +25!' : '¡ATAQUE FINAL!',
+      subtitle: banner.subtitle,
+      tone: 'danger',
+      durationMs: 1050,
+    };
+  }
+  if (upper.includes('MUERTE SÚBITA')) {
+    return {
+      id: banner.id,
+      kind: 'epic_sudden_death',
+      icon: '☠️ 24',
+      title: '¡MUERTE SÚBITA!',
+      subtitle: banner.subtitle,
+      tone: 'danger',
+      durationMs: 1100,
+    };
+  }
+  if (upper.includes('MANOS ROTADAS')) {
+    return {
+      id: banner.id,
+      kind: 'epic_pass_hands',
+      icon: '↻ 0',
+      title: '¡MANOS ROTADAS!',
+      subtitle: banner.subtitle,
+      tone: 'special',
+      durationMs: 920,
+    };
+  }
+  if (upper.includes('INTERCAMBIO DE MANOS')) {
+    return {
+      id: banner.id,
+      kind: 'epic_swap_hands',
+      icon: '⇄ 7',
+      title: '¡CAMBIO DE MANO!',
+      subtitle: banner.subtitle,
+      tone: 'special',
+      durationMs: 920,
+    };
+  }
+  if (banner.tone === 'uno' && upper === '¡UNO!') {
+    return {
+      id: banner.id,
+      kind: 'epic_uno',
+      icon: 'UNO!',
+      title: '¡UNO!',
+      subtitle: banner.subtitle,
+      tone: 'uno',
+      durationMs: 900,
+    };
+  }
+  if (upper.includes('ELIMINADO')) {
+    return {
+      id: banner.id,
+      kind: 'epic_eliminated',
+      icon: '☠️',
+      title,
+      subtitle: banner.subtitle,
+      tone: 'danger',
+      durationMs: 1050,
+    };
+  }
+  return null;
+}
 
 /**
  * Deterministic slight rotation & offset per card ID so cards in the discard pile
@@ -89,12 +231,16 @@ export default function GameBoard({
   const [showInteractionPicker, setShowInteractionPicker] = useState(false);
   const [interactionCooldown, setInteractionCooldown] = useState(false);
   const [activeScreenEffect, setActiveScreenEffect] = useState(null);
+  const [activeCinematic, setActiveCinematic] = useState(null);
   const [sentEffectHint, setSentEffectHint] = useState('');
 
   const shellRef = useRef(null);
+  const drawPileRef = useRef(null);
+  const prevDrawCountRef = useRef(activeGame.drawPile.length);
   const lastBannerIdRef = useRef(null);
   const lastInteractionIdRef = useRef(roomInteraction?.id || null);
   const effectTimerRef = useRef(null);
+  const cinematicTimerRef = useRef(null);
 
   const activeRoulette =
     activeGame.lastRoulette &&
@@ -120,10 +266,10 @@ export default function GameBoard({
     dispatchGameAction,
   });
 
-  // Sound & screen-shake reactions to table banners
+  // Sound, screen-shake & short non-blocking cinematics for major table banners
   useEffect(() => {
     if (!activeGame.banner || activeGame.banner.id === lastBannerIdRef.current) {
-      return;
+      return undefined;
     }
     lastBannerIdRef.current = activeGame.banner.id;
 
@@ -143,7 +289,44 @@ export default function GameBoard({
     } else if (activeGame.banner.tone === 'warning') {
       sfx.danger();
     }
+
+    const nextCinematic = classifyBannerCinematic(activeGame.banner);
+    if (!nextCinematic) return undefined;
+
+    const showTimer = setTimeout(() => {
+      setActiveCinematic(nextCinematic);
+      if (cinematicTimerRef.current) clearTimeout(cinematicTimerRef.current);
+      cinematicTimerRef.current = setTimeout(() => {
+        setActiveCinematic((curr) =>
+          curr?.id === nextCinematic.id ? null : curr
+        );
+      }, nextCinematic.durationMs);
+    }, 0);
+
+    return () => clearTimeout(showTimer);
   }, [activeGame.banner]);
+
+  useEffect(() => {
+    return () => {
+      if (cinematicTimerRef.current) clearTimeout(cinematicTimerRef.current);
+    };
+  }, []);
+
+  // Pulse the 3D draw pile whenever cards are drawn from it
+  useEffect(() => {
+    const nextCount = activeGame.drawPile.length;
+    if (nextCount < prevDrawCountRef.current && drawPileRef.current) {
+      const el = drawPileRef.current;
+      el.classList.remove('is-drawing');
+      void el.offsetWidth;
+      el.classList.add('is-drawing');
+      const t = setTimeout(() => el.classList.remove('is-drawing'), 340);
+      prevDrawCountRef.current = nextCount;
+      return () => clearTimeout(t);
+    }
+    prevDrawCountRef.current = nextCount;
+    return undefined;
+  }, [activeGame.drawPile.length]);
 
   // React to incoming live screen interactions from other online players
   useEffect(() => {
@@ -403,13 +586,10 @@ export default function GameBoard({
 
         <div className="apk-hud-center">
           {isOnlineMatch && roomCode && (
-            <span className="hud-online-pill" title="Partida Online en tiempo real">
+            <span className="hud-online-pill" title="Sala activa">
               🌐 {roomCode}
             </span>
           )}
-          <span className="hud-turn-pill">
-            T#{activeGame.turnCount} · {activeGame.direction === 1 ? '↻' : '↺'}
-          </span>
           {activeGame.removedCards.length > 0 && (
             <span className="hud-removed-pill" title="Cartas apartadas de eliminados">
               ☠️ {activeGame.removedCards.length}
@@ -500,98 +680,209 @@ export default function GameBoard({
 
       <div className="apk-table-body">
         <main className="apk-table-main">
-          {/* Compact Opponents Strip */}
-          <section className={`opponents-strip count-${opponents.length}`}>
-            {opponents.map((opp) => (
-              <OpponentSeat
-                key={opp.id}
-                player={opp}
-                isCurrentTurn={
-                  activeGame.phase !== 'game_over' && currentPlayer?.id === opp.id
-                }
-                isUnoVulnerable={activeGame.unoVulnerablePlayerId === opp.id}
-                reconnectSeconds={disconnectedTimers[opp.id]?.remainingSec ?? null}
-                onCatchUno={handleCatchUno}
-              />
-            ))}
-          </section>
+          {/* Spatial 2-6 Player Circular Felt Table */}
+          <section
+            className={`table-arena-stage players-${opponents.length + 1} felt-${activeGame.activeColor} ${
+              activeGame.pendingDraw > 0 ? 'has-pending-draw' : ''
+            }`}
+          >
+            {/* Ambient Felt Mat + Animated Direction Ring */}
+            <div className="table-felt-mat" aria-hidden="true">
+              <svg
+                viewBox="0 0 320 220"
+                className={`table-direction-ring ${
+                  activeGame.direction === 1 ? 'dir-cw' : 'dir-ccw'
+                }`}
+                preserveAspectRatio="none"
+              >
+                <ellipse
+                  cx="160"
+                  cy="110"
+                  rx="144"
+                  ry="94"
+                  className="dir-orbit-track"
+                />
+              </svg>
+              <div
+                className={`dir-orbit-arrows ${
+                  activeGame.direction === 1 ? 'dir-cw' : 'dir-ccw'
+                }`}
+              >
+                <span className="dir-arrow top">➤</span>
+                <span className="dir-arrow bottom">➤</span>
+              </div>
+            </div>
 
-          {/* Center Table Arena */}
-          <section className="apk-center-arena">
-            {reconnectingTurnBanner ? (
-              <div className="event-banner compact tone-warning">
-                <strong>{reconnectingTurnBanner}</strong>
-              </div>
-            ) : waitingRemotePrompt ? (
-              <div className="event-banner compact tone-special">
-                <strong>{waitingRemotePrompt}</strong>
-              </div>
-            ) : (
-              activeGame.banner && (
+            {/* Opponents positioned around the table in true clockwise order */}
+            {opponents.map((opp, idx) => {
+              const layout = TABLE_SEAT_LAYOUTS[opponents.length] || TABLE_SEAT_LAYOUTS[5];
+              const seatSlot = layout[idx] || 'seat-top';
+              return (
+                <OpponentSeat
+                  key={opp.id}
+                  player={opp}
+                  seatSlot={seatSlot}
+                  isCurrentTurn={
+                    activeGame.phase !== 'game_over' && currentPlayer?.id === opp.id
+                  }
+                  isGameOver={activeGame.phase === 'game_over'}
+                  isUnoVulnerable={activeGame.unoVulnerablePlayerId === opp.id}
+                  reconnectSeconds={disconnectedTimers[opp.id]?.remainingSec ?? null}
+                  onCatchUno={handleCatchUno}
+                />
+              );
+            })}
+
+            {/* Center Table Core (Banner + 3D Draw Pile + Rotated Discard Pile + Status Pill) */}
+            <div className="table-center-hub">
+              {reconnectingTurnBanner ? (
                 <div
-                  key={activeGame.banner.id}
-                  className={`event-banner compact tone-${activeGame.banner.tone}`}
+                  className={`event-banner compact tone-warning ${
+                    activeCinematic ? 'is-cinematic-hidden' : ''
+                  }`}
                 >
-                  <strong>{activeGame.banner.title}</strong>
-                  {activeGame.banner.subtitle && (
-                    <span>{activeGame.banner.subtitle}</span>
-                  )}
+                  <strong>{reconnectingTurnBanner}</strong>
                 </div>
-              )
-            )}
-
-            <div className="apk-arena-core">
-              {/* Draw Pile */}
-              <div className="pile-block">
-                <div className="draw-pile-wrap">
-                  <UnoCard
-                    faceDown
-                    size="md"
-                    onClick={isMyTurn ? handleDrawClick : undefined}
-                    className={
-                      isMyTurn &&
-                      (activeGame.pendingDraw > 0 || myPlayableIds.size === 0)
-                        ? 'draw-pulse'
-                        : ''
-                    }
-                  />
-                  <span className="pile-count-tag">{activeGame.drawPile.length}</span>
-                  {activeGame.pendingDraw > 0 && (
-                    <div className="stack-badge">
-                      <span>+{activeGame.pendingDraw}</span>
-                      <small>≥+{activeGame.lastDrawValue}</small>
-                    </div>
-                  )}
+              ) : waitingRemotePrompt ? (
+                <div
+                  className={`event-banner compact tone-special ${
+                    activeCinematic ? 'is-cinematic-hidden' : ''
+                  }`}
+                >
+                  <strong>{waitingRemotePrompt}</strong>
                 </div>
-                {isMyTurn && (
-                  <button
-                    type="button"
-                    className={
-                      activeGame.pendingDraw > 0
-                        ? 'btn-danger-sm'
-                        : 'btn-secondary-sm'
-                    }
-                    onClick={handleDrawClick}
+              ) : (
+                activeGame.banner && (
+                  <div
+                    key={activeGame.banner.id}
+                    className={`event-banner compact tone-${activeGame.banner.tone} ${
+                      activeCinematic ? 'is-cinematic-hidden' : ''
+                    }`}
                   >
-                    {activeGame.pendingDraw > 0
-                      ? iHaveMercy &&
-                        me.hand.length + activeGame.pendingDraw >= MERCY_LIMIT
-                        ? `Tomar +${activeGame.pendingDraw} · 🛡️`
-                        : `Tomar +${activeGame.pendingDraw}`
-                      : activeGame.hasDrawnThisTurn
-                        ? 'Pasar'
-                        : 'Tomar'}
-                  </button>
-                )}
+                    <strong>{activeGame.banner.title}</strong>
+                    {activeGame.banner.subtitle && (
+                      <span>{activeGame.banner.subtitle}</span>
+                    )}
+                  </div>
+                )
+              )}
+
+              <div className="apk-arena-core">
+                {/* 3D Layered Draw Pile */}
+                <div className="pile-block">
+                  <div
+                    ref={drawPileRef}
+                    className={`draw-pile-wrap draw-pile-3d depth-${
+                      activeGame.drawPile.length > 35
+                        ? 3
+                        : activeGame.drawPile.length > 12
+                          ? 2
+                          : activeGame.drawPile.length > 0
+                            ? 1
+                            : 0
+                    }`}
+                  >
+                    <UnoCard
+                      faceDown
+                      size="md"
+                      onClick={isMyTurn ? handleDrawClick : undefined}
+                      className={
+                        isMyTurn &&
+                        (activeGame.pendingDraw > 0 || myPlayableIds.size === 0)
+                          ? 'draw-pulse'
+                          : ''
+                      }
+                    />
+                    <span className="pile-count-tag">{activeGame.drawPile.length}</span>
+                    {activeGame.pendingDraw > 0 && (
+                      <div className="stack-badge">
+                        <span>+{activeGame.pendingDraw}</span>
+                        <small>≥+{activeGame.lastDrawValue}</small>
+                      </div>
+                    )}
+                  </div>
+                  {isMyTurn && (
+                    <button
+                      type="button"
+                      className={
+                        activeGame.pendingDraw > 0
+                          ? 'btn-danger-sm'
+                          : 'btn-secondary-sm'
+                      }
+                      onClick={handleDrawClick}
+                    >
+                      {activeGame.pendingDraw > 0
+                        ? iHaveMercy &&
+                          me.hand.length + activeGame.pendingDraw >= MERCY_LIMIT
+                          ? `Tomar +${activeGame.pendingDraw} · 🛡️`
+                          : `Tomar +${activeGame.pendingDraw}`
+                        : activeGame.hasDrawnThisTurn
+                          ? 'Pasar'
+                          : 'Tomar'}
+                    </button>
+                  )}
+                </div>
+
+                {/* Discard Pile (physical rotated stack + launch trajectory & impact shockwave) */}
+                <div className="pile-block">
+                  <div className="discard-pile-wrap discard-pile-stack">
+                    {visibleDiscardStack.length > 0 && (
+                      <span
+                        key={`ring-${visibleDiscardStack[visibleDiscardStack.length - 1].id}`}
+                        className={`discard-impact-ring impact-${activeGame.activeColor} ${
+                          visibleDiscardStack[visibleDiscardStack.length - 1].drawValue >= 4
+                            ? 'is-heavy'
+                            : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    {visibleDiscardStack.map((card, idx) => {
+                      const isTop = idx === visibleDiscardStack.length - 1;
+                      let flightOrigin = null;
+                      if (isTop && activeGame.lastPlayedById) {
+                        if (activeGame.lastPlayedById === myPlayerId) {
+                          flightOrigin = SEAT_FLIGHT_ORIGINS.self;
+                        } else {
+                          const oppIdx = opponents.findIndex(
+                            (o) => o.id === activeGame.lastPlayedById
+                          );
+                          const layout =
+                            TABLE_SEAT_LAYOUTS[opponents.length] || TABLE_SEAT_LAYOUTS[5];
+                          const seatSlot = oppIdx >= 0 ? layout[oppIdx] : 'seat-top';
+                          flightOrigin =
+                            SEAT_FLIGHT_ORIGINS[seatSlot] || SEAT_FLIGHT_ORIGINS['seat-top'];
+                        }
+                      }
+                      return (
+                        <div
+                          key={card.id}
+                          className={`discard-stack-layer ${isTop ? 'is-top' : 'is-under'} ${
+                            flightOrigin ? 'has-flight' : ''
+                          }`}
+                          style={{
+                            ...getDiscardCardPose(card.id),
+                            ...(flightOrigin || {}),
+                            zIndex: idx + 1,
+                          }}
+                        >
+                          <UnoCard card={card} size="md" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <span className="pile-caption">Descarte</span>
+                </div>
               </div>
 
-              {/* Active Color Orb */}
-              <div className="apk-orb-wrap">
-                <div className={`active-color-orb compact orb-${activeGame.activeColor}`}>
-                  <span className="orb-title">Color</span>
-                  <strong>{COLOR_LABELS[activeGame.activeColor]}</strong>
-                </div>
-                <span className="apk-turn-status">
+              {/* Compact Active Color & Turn Status Pill */}
+              <div className={`table-status-strip strip-${activeGame.activeColor}`}>
+                <span className={`color-gem gem-${activeGame.activeColor}`} />
+                <strong className="strip-color-name">
+                  {COLOR_LABELS[activeGame.activeColor]}
+                </strong>
+                <span className="strip-sep">·</span>
+                <span className="strip-turn">
                   {activeGame.phase === 'game_over'
                     ? 'Fin'
                     : isMyTurn
@@ -600,28 +891,6 @@ export default function GameBoard({
                         : '¡Tu turno!'
                       : currentPlayer?.name}
                 </span>
-              </div>
-
-              {/* Discard Pile (physical rotated stack) */}
-              <div className="pile-block">
-                <div className="discard-pile-wrap discard-pile-stack">
-                  {visibleDiscardStack.map((card, idx) => {
-                    const isTop = idx === visibleDiscardStack.length - 1;
-                    return (
-                      <div
-                        key={card.id}
-                        className={`discard-stack-layer ${isTop ? 'is-top' : 'is-under'}`}
-                        style={{
-                          ...getDiscardCardPose(card.id),
-                          zIndex: idx + 1,
-                        }}
-                      >
-                        <UnoCard card={card} size="md" />
-                      </div>
-                    );
-                  })}
-                </div>
-                <span className="pile-caption">Descarte</span>
               </div>
             </div>
           </section>
@@ -994,6 +1263,8 @@ export default function GameBoard({
           </div>
         </div>
       )}
+      {/* Short Non-Blocking Cinematics (3D Coin Flip & Epic Cards) */}
+      <EpicCinematicOverlay cinematic={activeCinematic} />
       {/* Live Screen Interaction Overlay (Tomatoes, Freeze, Fire, Lightning, Laugh) */}
       <ScreenEffectOverlay effect={activeScreenEffect} />
     </div>
